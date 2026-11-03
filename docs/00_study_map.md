@@ -1,10 +1,8 @@
 # 스터디 맵
 
-목표 직무는 HBM base die의 디지털 RTL이다. 고객 요구를 스펙으로 적고, PPA로 구조를 고르고, RTL로 구현한 뒤 검증하고, Physical Design에 넘길 가이드를 쓴다. 선호 배경은 고속 디지털 PHY, DRAM 메모리 컨트롤러, DRAM DFT/DFD다.
+이 저장소는 HBM base die 디지털 RTL의 작업 순서를 한 채널 슬라이스에 옮겨 놓은 것이다. 고객 요구를 스펙으로 적고, PPA로 구조를 고르고, RTL로 구현한 뒤 검증하고, Physical Design에 넘길 가이드를 쓴다. 다루는 블록은 고속 디지털 PHY, DRAM 메모리 컨트롤러, DFT/DFD다.
 
-이 저장소는 그 순서를 한 채널 슬라이스에 옮겨 놓은 것이다.
-
-| 직무에서 하는 일 | 이 프로젝트에서 보는 곳 |
+| 항목 | 이 프로젝트에서 보는 곳 |
 | --- | --- |
 | 요구를 구체화하고 상세 스펙을 쓴다 | `docs/01_requirements.md` |
 | PPA로 아키텍처를 고른다 | `docs/02_architecture.md` |
