@@ -21,7 +21,7 @@ Base die 디지털 한 슬라이스. 메모리 컨트롤러를 base die 안에 �
 11. 실리콘 디버그를 위해 핀의 명령과 오류 이벤트를 trigger 전후로 기록하고, 명령 수와 읽기 데이터 signature를 볼 수 있어야 한다.
 12. 시험 장비가 IEEE 1500 방식 직렬 포트 하나로 모든 시험 기능(CSR)에 닿을 수 있어야 한다.
 
-E2 이후 구현은 1–7을, 4단계 구현(`f018966` – `14fec6e`)은 8–12를 스터디 범위 안에서 만족한다(T13–T17, 시험 순서는 `docs/08_test_flow.md`). 5번은 병렬 루프백이다. 루프백이 켜진 동안 마지막으로 보낸 WR 버스트를 다음 RD가 핀을 보지 않고 돌려준다. ZQ, write leveling, read leveling, deskew는 done 펄스가 오기 전에는 그 상태에 머문다. read leveling의 알고리즘은 `hsl_rd_train`이고 MISSION에서 CSR로 돌린다. refresh는 컨트롤러가 per-bank(REFpb)로 tREFI/4마다 한 뱅크씩 낸다.
+E2 이후 구현은 1–7을, 4단계 구현(`mbist` – `test-port`)은 8–12를 스터디 범위 안에서 만족한다(T13–T17, 시험 순서는 `docs/08_test_flow.md`). 5번은 병렬 루프백이다. 루프백이 켜진 동안 마지막으로 보낸 WR 버스트를 다음 RD가 핀을 보지 않고 돌려준다. ZQ, write leveling, read leveling, deskew는 done 펄스가 오기 전에는 그 상태에 머문다. read leveling의 알고리즘은 `hsl_rd_train`이고 MISSION에서 CSR로 돌린다. refresh는 컨트롤러가 per-bank(REFpb)로 tREFI/4마다 한 뱅크씩 낸다.
 
 ## 스터디 파라미터
 

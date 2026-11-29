@@ -23,7 +23,7 @@ Spec → Architecture → RTL → Verification → PD Guide
 | RTL 35개 모듈<br>4,676줄 (주석 제외) | SMOKE · T1–T17<br>E7 · E9 · E11 | Toggle 80.2% | Nangate45<br>배선 없음 | 800 MHz · 1.6 GHz<br>RDQS · CDC |
 
 > [!NOTE]
-> 표와 아래 결과는 commit `e61e90d` 기준이다(Verilator 5.052, ModelSim-Altera 10.1d 모두 23/23 PASS). `5a24f07`은 TB에 회귀 종료 시 채널 모델 검사를 추가하고 주석만 수정해 결과가 동일하다. `0193c04`에서 메모리 컨트롤러를 [Mini_DRAM_Controller](https://github.com/yhkwon-git/Mini_DRAM_Controller) v4로 교체해 PHY와 DFI 형태로 연결하고 저속 bypass framer를 제거했으며, `8af801b`에서 칩 STA(세 클럭과 CDC)를 추가하고 STA가 지적한 HSL 경로를 수정했으며, `f018966`에서 DRAM 배열의 March MBIST를, `6c29d60`에서 그 실패 로그로 spare를 할당하는 BIRA와 fuse repair를, `ffc073d`에서 ECC 핀 2개를 사용하는 데이터 SECDED를, `796d969`에서 trace buffer · 명령 카운터 · MISR(DFD)과 디버그 사례를, `14fec6e`에서 CSR 전체에 접근하는 IEEE 1500 방식 시험 포트를 추가했고, `3d596a4`에서 리뷰 지적 3건(DFD가 카운터 clear를 이벤트로 판정한 문제, RDQS 도메인 리셋 해제의 동기화, 요청 포트 close 상태에서 시작한 시험 엔진)을, `e61e90d`에서 재검토 지적 4건(다른 엔진 뒤에서 대기하는 start의 CSR 표시, Gray 포인터 최상위 비트의 CDC 제약, MBIST 첫 실패 기록의 초기화, 거절된 읽기 레벨링의 결과 보존)을, `5a24f07`에서 3차 검토 지적 2건(T12에서만 확인하던 채널 모델 오류 검사를 회귀 종료 시점으로 이동, PHY off → on 시 soft reset 규칙)을 수정했다. 절마다 표기한 commit은 해당 수치의 측정 commit이다. PDF는 2–20쪽과 23–28쪽이 이 칩(`e61e90d`) 기준이며 페이지마다 측정 commit을 표기했고, 21–22쪽은 DBI-AC와 리뷰 수정의 당시 기록이다.
+> 표와 아래 결과는 tag `review-3` 기준이다(Verilator 5.052, ModelSim-Altera 10.1d 모두 23/23 PASS). `review-4`는 TB에 회귀 종료 시 채널 모델 검사를 추가하고 주석만 수정해 결과가 동일하다. `mc-v4`에서 메모리 컨트롤러를 [Mini_DRAM_Controller](https://github.com/yhkwon-git/Mini_DRAM_Controller) v4로 교체해 PHY와 DFI 형태로 연결하고 저속 bypass framer를 제거했으며, `chip-sta`에서 칩 STA(세 클럭과 CDC)를 추가하고 STA가 지적한 HSL 경로를 수정했으며, `mbist`에서 DRAM 배열의 March MBIST를, `repair`에서 그 실패 로그로 spare를 할당하는 BIRA와 fuse repair를, `ecc`에서 ECC 핀 2개를 사용하는 데이터 SECDED를, `dfd`에서 trace buffer · 명령 카운터 · MISR(DFD)과 디버그 사례를, `test-port`에서 CSR 전체에 접근하는 IEEE 1500 방식 시험 포트를 추가했고, `review-2`에서 리뷰 지적 3건(DFD가 카운터 clear를 이벤트로 판정한 문제, RDQS 도메인 리셋 해제의 동기화, 요청 포트 close 상태에서 시작한 시험 엔진)을, `review-3`에서 재검토 지적 4건(다른 엔진 뒤에서 대기하는 start의 CSR 표시, Gray 포인터 최상위 비트의 CDC 제약, MBIST 첫 실패 기록의 초기화, 거절된 읽기 레벨링의 결과 보존)을, `review-4`에서 3차 검토 지적 2건(T12에서만 확인하던 채널 모델 오류 검사를 회귀 종료 시점으로 이동, PHY off → on 시 soft reset 규칙)을 수정했다. 절마다 표기한 commit은 해당 수치의 측정 commit이다. PDF는 2–20쪽과 23–28쪽이 이 칩(`review-3`) 기준이며 페이지마다 측정 commit을 표기했고, 21–22쪽은 DBI-AC와 리뷰 수정의 당시 기록이다.
 
 ## 개요
 
@@ -42,7 +42,7 @@ HBM base die는 스택 맨 아래의 로직 다이로, 호스트 SoC와 DRAM cor
 
 | 영역 | 구현 | 위치 |
 | --- | --- | --- |
-| Memory Controller | [Mini_DRAM_Controller](https://github.com/yhkwon-git/Mini_DRAM_Controller) v4 RTL(원 저장소와 동일 파일: 로직은 `44a0bb3`, 헤더 주석은 `406c18d`). 읽기 8 + 쓰기 8 큐, FR-FCFS, 행 · 열 명령 버스에 매 클럭 각 1개, bank group 2 × 2, per-bank refresh와 RFM, posted write, 쓰기 큐 forwarding, in-order 응답 | [`rtl/mc/`](rtl/mc/) |
+| Memory Controller | [Mini_DRAM_Controller](https://github.com/yhkwon-git/Mini_DRAM_Controller) v4 RTL(원 저장소와 동일 파일: 로직은 `modelsim`, 헤더 주석은 `names`). 읽기 8 + 쓰기 8 큐, FR-FCFS, 행 · 열 명령 버스에 매 클럭 각 1개, bank group 2 × 2, per-bank refresh와 RFM, posted write, 쓰기 큐 forwarding, in-order 응답 | [`rtl/mc/`](rtl/mc/) |
 | PHY digital | DFI 형태 입력(행 · 열 명령, WL 뒤 쓰기 데이터, `rddata_valid`). 행 · 열 CA 핀, 동기 2:1 TX 기어 → 1.6 GHz beat + WDQS, RDQS 캡처 → Gray FIFO, DBI(DC · AC), shift 방식 레인 리페어(spare 핀 1개, 핀마다 2:1 mux), 읽기 레벨링(레인별 지연선 코드 스윕 → eye 중앙), SECDED (39,32) ECC(ECC 핀 2개, 오류 주입, CE · UE 카운터와 첫 오류의 주소 · syndrome, 디코더 self-test), 0–4 tap deskew(블록만) | [`rtl/phy/`](rtl/phy/) |
 | Control | IEEE 1500 방식 시험 포트(WIR · WBY · ID · CSR 접근 WDR), CSR 26개, 트레이닝 FSM(9개 상태, done 펄스 대기), 리셋 동기화기(비동기 assert, 2-FF 동기 deassert), 호스트 · 테스트 엔진 요청 포트 mux | [`rtl/ctrl/`](rtl/ctrl/), [`rtl/top/`](rtl/top/) |
 | DFT / DFD | PRBS7, 병렬 루프백, 16 bit 포화 에러 카운터, 레인 BIST(컨트롤러 요청 포트로 PRBS7 16워드를 쓰고 큐 empty 후 읽어 DQ 레인별 고장 검출), MBIST(동일 포트로 DRAM 배열에 MATS+ · March X · March C-, 실패 워드 로그 16개), BIRA(must-repair + spare 순서 탐색으로 spare row 2 · col 2 할당), repair 표와 fuse(SECDED (39,32), 리셋 뒤 자동 로드), DFD(CA 핀과 이벤트의 trigger trace 16항목, ACT · RD · WR · REFpb 카운터, 읽기 데이터 MISR), STATUS · ERRCNT · REMAP · LANE_BIST · MBIST · BIRA · FUSE 관측점 | [`rtl/dft/`](rtl/dft/) |
@@ -94,7 +94,7 @@ hsl_base_die_lite
 ├─ hsl_csr                CSR 26개, ID "HSL1"
 ├─ hsl_training_fsm       RESET → … → MISSION
 ├─ hsl_rd_train           읽기 레벨링: 레인별 지연선 코드 스윕, eye 중앙 (레인 BIST로 판정)
-├─ mem_ctrl               Mini_DRAM_Controller v4 (원 저장소와 동일 파일, 로직은 44a0bb3, 주석은 406c18d)
+├─ mem_ctrl               Mini_DRAM_Controller v4 (원 저장소와 동일 파일, 로직은 modelsim, 주석은 names)
 │  ├─ mc_queue ×2         읽기 8 · 쓰기 8, 큐 안의 나이 행렬, 주소 비교
 │  ├─ mc_xage             두 큐 사이의 나이 (WDRAIN = 0일 때만 씀)
 │  ├─ mc_wdrain           읽기 모드 / 쓰기 배치 (WR_HI 6, WR_LO 2)
@@ -137,15 +137,15 @@ hsl_deskew                레인별 0–4 tap (블록 테스트만)
 | PHY 읽기 경로는 지연을 고정하지 않고 `rddata_valid`로 통지 | RDQS 캡처와 Gray FIFO 동기화의 지연은 RDQS 위상에 따라 약 1클럭 변동한다. 컨트롤러가 `rddata_valid`로 진행 중 RD 수를 카운트하므로 순서만 보장하면 된다 | 실제 DFI의 `tphy_rdlat` 같은 고정 지연 계약은 없다. 컨트롤러의 읽기 반환 FIFO는 PHY 왕복 지연만큼의 깊이가 필요하다 |
 | Beat-major 데이터 배치 | DBI와 ECC가 한 UI의 바이트를 한 덩어리로 다룬다 | 레인 단위 접근은 비트를 흩어 읽는다 |
 | CSR은 `rst_sync_n`만, 데이터패스는 `rst_sync_n & ~soft_rst` | CSR까지 soft reset에 넣으면 `soft_rst` 비트가 다음 사이클에 스스로 지워진다 | 리셋 도메인이 둘이 된다 |
-| RDQS 도메인 플롭은 RDQS 동기 해제 전용 리셋 동기화기(`u_rst_rdqs`)를 사용하고, 읽기 FIFO의 쓰기 · 읽기측 리셋을 분리 | 리셋 assert는 비동기여도 되지만 해제는 해당 플롭의 클럭에 동기되어야 recovery · removal을 준수한다. 컨트롤러 클럭 기준 해제는 RDQS와 위상 관계가 없다 | RDQS 토글 전(PHY off)에는 RDQS 도메인이 리셋 상태를 유지한다(T12 확인). Ideal Clock STA에서 해당 리셋 핀 removal은 −0.048 ns다(`e61e90d`)(CTS 후 hold 수정 대상). 채널 모델의 RDQS 연속 토글 가정에 의존한다: 실제 RDQS는 읽기 버스트 구간에만 토글하므로, 실제 PHY에서는 `clk`측 해제와 DQS gating 기반 캡처 구조가 필요하다 |
-| CSR 읽기 데이터 레지스터 출력 | 칩 STA에서 `cfg_addr` → `cfg_rdata` 조합 feedthrough가 입출력 지연(각 0.5 ns)으로 −0.174 ns였다(`8af801b`에서 수정). 블록 경계에 입력 → 출력 조합 경로를 두지 않는다 | 읽기 1클럭 지연. 테스트벤치는 주소 인가 다음 엣지 이후에 읽는다 |
+| RDQS 도메인 플롭은 RDQS 동기 해제 전용 리셋 동기화기(`u_rst_rdqs`)를 사용하고, 읽기 FIFO의 쓰기 · 읽기측 리셋을 분리 | 리셋 assert는 비동기여도 되지만 해제는 해당 플롭의 클럭에 동기되어야 recovery · removal을 준수한다. 컨트롤러 클럭 기준 해제는 RDQS와 위상 관계가 없다 | RDQS 토글 전(PHY off)에는 RDQS 도메인이 리셋 상태를 유지한다(T12 확인). Ideal Clock STA에서 해당 리셋 핀 removal은 −0.048 ns다(`review-3`)(CTS 후 hold 수정 대상). 채널 모델의 RDQS 연속 토글 가정에 의존한다: 실제 RDQS는 읽기 버스트 구간에만 토글하므로, 실제 PHY에서는 `clk`측 해제와 DQS gating 기반 캡처 구조가 필요하다 |
+| CSR 읽기 데이터 레지스터 출력 | 칩 STA에서 `cfg_addr` → `cfg_rdata` 조합 feedthrough가 입출력 지연(각 0.5 ns)으로 −0.174 ns였다(`chip-sta`에서 수정). 블록 경계에 입력 → 출력 조합 경로를 두지 않는다 | 읽기 1클럭 지연. 테스트벤치는 주소 인가 다음 엣지 이후에 읽는다 |
 | CDC: Gray 포인터는 소스 클럭의 플롭에서 넘기고, 크로싱은 false path 대신 `set_max_delay` | 조합 XOR 출력이 넘어가면 여러 비트가 바뀌는 순간의 glitch를 싱크 플롭이 잡을 수 있다. false path는 그 경로의 지연을 타이밍이 보지 않게 만든다 | 포인터 레지스터가 늘고, 제약 값을 클럭 주기와 함께 관리해야 한다 |
 | mission TX 기어는 동기식, RX는 RDQS로 수신해 Gray FIFO로만 전달 | `clk_phy`는 PLL 기준 컨트롤러 클럭과 위상이 정렬되므로, 컨트롤러 엣지 반 주기 후의 PHY 엣지(E1)에서 워드를 수신하면 핸드셰이크 없이 매 클럭 1워드를 고정 지연으로 출력한다. RDQS는 위상이 정해지지 않은 클럭이라 FIFO 외 경로로는 크로싱하지 않는다 | 이전의 토글 핸드셰이크 기어박스는 3클럭당 1워드라 교체했다. E1은 컨트롤러 토글을 PHY 클럭으로 비교해 검출한다(FF 1개) |
 | 레인 리페어는 shift 방식: 고장 핀부터 상위 레인을 1칸씩 spare(RED) 방향으로 이동 | 핀별로 자기 레인과 하위 레인 중 하나를 선택하는 2:1 mux라 배선이 인접 핀까지만 필요하다. 치환 방식은 모든 레인에서 spare까지 경로가 필요하다 | 고장 핀 상위의 레인 번호와 핀 번호가 불일치 → 양단(PHY, DRAM)의 설정 일치가 필요하다. 모델은 mode register 대신 입력으로 설정한다 |
 | 읽기 레벨링: 지연선은 아날로그 모델로 두고 디지털은 코드만 출력 | 디지털 담당 범위는 코드 스윕, 레인별 판정, 최장 통과 구간 탐색, 중앙 선택이다. 지연선과 샘플러는 채널 모델이 코드에 따라 모델링한다(창 밖에서는 인접 UI를 읽음) | 판정에 레인 BIST를 재사용해 코드마다 BIST 1회(32 코드). 레인당 상태 27 FF. 쓰기 방향 레벨링은 미구현 |
 | 레인 BIST는 컨트롤러 요청 포트로 16워드를 쓰고, 큐 empty까지 대기 후 읽기 | 뱅크 타이밍, refresh, 버스 전환은 컨트롤러가 준수한다. 쓰기가 큐에 남은 상태로 읽으면 컨트롤러가 쓰기 큐에서 즉시 응답해 링크를 경유하지 않으므로, 컨트롤러의 `q_empty` 출력으로 그 시점까지 대기한다. 주소는 CA 핀 경유이므로 16 컬럼을 사용해도 DQ 고장이 주소와 섞이지 않는다 | BIST 중에는 호스트 포트를 차단하고 응답을 BIST가 수신하므로, 호스트 idle · 응답 수신 완료 상태에서 시작해야 한다. 요청 포트 close 상태(MISSION이 아니거나 PHY off)에서는 start를 즉시 거절한다(done · refused, MBIST와 읽기 레벨링도 동일). DBI 레인 고장은 DBI off 상태에서 양방향 반전이 상쇄되어 데이터로 검출되지 않는다 |
-| MBIST는 컨트롤러를 경유해 연산을 1개씩 발행(쓰기 후에는 `q_empty` + 4클럭) | 배열 앞단에 컨트롤러가 있어야 refresh와 뱅크 타이밍이 보장된다. 그러나 컨트롤러는 다른 주소 간 요청 순서를 재정렬하므로, 다중 발행 시 배열 수신 순서가 March 순서와 달라지고 coupling fault는 aggressor 쓰기가 victim 읽기보다 먼저 반영되어야 검출된다 | 연산당 약 13.2클럭(March C- 64워드 640연산 8,443클럭, `ffc073d`). 실제 HBM의 MBIST는 core die측에서 배열을 직접 구동한다. 본 모델의 MBIST는 base die에서 컨트롤러 경계를 검사하는 위치다 |
-| ECC 검사 비트는 ECC 핀 2개로 별도 전송, 디코더 앞에 레지스터 단 배치 | HBM의 ECC 핀처럼 검사 비트를 데이터 beat 옆에 실어 DRAM에 함께 저장한다. 인코더를 컨트롤러 쓰기 데이터 경로에 두면 해당 경로가 −1.029 ns, 디코더를 읽기 FIFO 직후에 두면 −0.403 ns였다(`ffc073d`에서 수정) | 읽기 지연 1클럭 증가(열린 row 읽기 9 → 10, `ffc073d`). RD in-flight 4개 제한 컨트롤러에서 연속 읽기 32개가 76 → 97클럭 → `RD_PIPE`의 PHY 왕복 지연 정합이 향후 과제 |
+| MBIST는 컨트롤러를 경유해 연산을 1개씩 발행(쓰기 후에는 `q_empty` + 4클럭) | 배열 앞단에 컨트롤러가 있어야 refresh와 뱅크 타이밍이 보장된다. 그러나 컨트롤러는 다른 주소 간 요청 순서를 재정렬하므로, 다중 발행 시 배열 수신 순서가 March 순서와 달라지고 coupling fault는 aggressor 쓰기가 victim 읽기보다 먼저 반영되어야 검출된다 | 연산당 약 13.2클럭(March C- 64워드 640연산 8,443클럭, `ecc`). 실제 HBM의 MBIST는 core die측에서 배열을 직접 구동한다. 본 모델의 MBIST는 base die에서 컨트롤러 경계를 검사하는 위치다 |
+| ECC 검사 비트는 ECC 핀 2개로 별도 전송, 디코더 앞에 레지스터 단 배치 | HBM의 ECC 핀처럼 검사 비트를 데이터 beat 옆에 실어 DRAM에 함께 저장한다. 인코더를 컨트롤러 쓰기 데이터 경로에 두면 해당 경로가 −1.029 ns, 디코더를 읽기 FIFO 직후에 두면 −0.403 ns였다(`ecc`에서 수정) | 읽기 지연 1클럭 증가(열린 row 읽기 9 → 10, `ecc`). RD in-flight 4개 제한 컨트롤러에서 연속 읽기 32개가 76 → 97클럭 → `RD_PIPE`의 PHY 왕복 지연 정합이 향후 과제 |
 | repair는 배열측 spare가 수행, base die는 BIST · BIRA · fuse 로드를 담당 | 실제 HBM에서 spare row · col과 그 치환은 core die 배열 내부에 있다. base die가 주소를 변환해 다른 row로 보내는 방식은 컬럼 spare를 구현할 수 없고, 컨트롤러 앞단에 조합 논리가 추가된다 | repair 표(`rep_tab`)를 배열 모델에 사이드밴드로 전달한다(읽기 지연 코드 `rx_dly_code`와 동일 형태). JEDEC PPR 명령 인터페이스는 아니다 |
 | DBI는 DC 방식(beat의 1이 4개를 넘으면 반전)으로 시작하고, AC 방식(직전 UI 대비 DQ 전이가 4개를 넘으면 반전)을 CSR로 선택하도록 추가 | DC는 high 개수를 줄이므로 high 시 종단 전류가 흐르는 I/O에 적합하다. HBM처럼 종단이 없는 짧은 채널에서는 전이 수가 스위칭 전력과 SSO를 결정하므로 AC가 적합하다 | AC는 이전 beat의 반전 여부에 의존하는 직렬 체인이다 → 원시 beat 간 전이를 미리 카운트해 beat당 2:1 mux 1단으로 축소([DBI-AC](#dbi-ac-off--dc--ac-비교)) |
 
@@ -210,7 +210,7 @@ beats_per_burst = BL ÷ DDR_BITS  = 2   → PHY beat 20 bit (2 UI × 10핀)
 `tb_hsl_smoke`가 칩 전체(`hsl_base_die_lite`)와 DRAM 채널 모델을 연결하고, 동일 프로세스 내에서 `tb_hsl_blocks`가 블록을 독립 인스턴스로 검사한다. 1회 실행으로 칩, 블록, 채널 3계층을 모두 검증한다.
 
 - **스코어보드**: 호스트 요청 포트의 응답을 모두 참조 메모리와 비교한다. 요청이 받아들여지는 순간 그 주소의 기대값을 기록하고, 응답은 요청 순서로 온다. 회귀 전체에서 요청 4,791개, 읽기 1,720개(ModelSim 1,716개)를 비교해 불일치 0이다
-- **채널 모델의 핀 검사**: 프로토콜(열린 뱅크에 ACT, 닫힌 뱅크에 RD/WR, 열린 뱅크에 REFpb, 다른 버스의 명령), 동일 뱅크 타이밍(tRCD · tRP · tRAS · tRC · tRTP · 쓰기 회복 · tRFCpb · tRFC), 쓰기 데이터 도착 전 동일 주소를 읽는 RD, WDQS 패턴 오류를 카운트하고, 회귀 종료 시 `[CH]` 줄에서 모두 0이어야 한다(T13–T17 포함, `5a24f07`. 이전에는 T12 시점까지만 확인). 규칙을 의도적으로 tRCD + 1로 바꾼 변이(mutation) 모델은 1,162건을 검출했다(`0193c04`). bank group 간 규칙(tCCD · tRRD · tFAW · tWTR · tRTW)은 컨트롤러 저장소의 체커가 담당한다
+- **채널 모델의 핀 검사**: 프로토콜(열린 뱅크에 ACT, 닫힌 뱅크에 RD/WR, 열린 뱅크에 REFpb, 다른 버스의 명령), 동일 뱅크 타이밍(tRCD · tRP · tRAS · tRC · tRTP · 쓰기 회복 · tRFCpb · tRFC), 쓰기 데이터 도착 전 동일 주소를 읽는 RD, WDQS 패턴 오류를 카운트하고, 회귀 종료 시 `[CH]` 줄에서 모두 0이어야 한다(T13–T17 포함, `review-4`. 이전에는 T12 시점까지만 확인). 규칙을 의도적으로 tRCD + 1로 바꾼 변이(mutation) 모델은 1,162건을 검출했다(`mc-v4`). bank group 간 규칙(tCCD · tRRD · tFAW · tWTR · tRTW)은 컨트롤러 저장소의 체커가 담당한다
 - 체크별 PASS 또는 FAIL을 출력한다. 1개라도 실패하면 마지막 줄이 `[ALL] FAIL (n)`이며 non-zero exit 코드로 종료한다. 타임아웃도 FAIL이다
 - 비교는 `!==`, `===`로 한다. X나 Z가 나오면 통과가 아니라 실패다
 - 리셋은 클럭 negedge에서 해제한다. posedge와 동시 해제 시 첫 싱크로나이저 플롭과 race가 발생한다
@@ -307,14 +307,14 @@ beats_per_burst = BL ÷ DDR_BITS  = 2   → PHY beat 20 bit (2 UI × 10핀)
 [ALL] PASS
 ```
 
-<sub>commit `5a24f07`의 Verilator 출력이다(`e61e90d`와 비교해 T12 줄의 문구와 회귀 종료 `[CH]` 줄만 다르다). T16 디버그 사례의 trace dump는 [DFD](#dfd-trace-카운터-misr-디버그-사례) 절 참조. T13의 고장별 24줄은 [MBIST](#mbist-march-알고리즘과-검출표) 절에 표로 정리했다. ModelSim은 난수 생성기 차이로 랜덤 입력 기반 수치만 다르고(T3의 읽기 수와 row hit, T9 랜덤 스트림의 소수 둘째 자리, T11 랜덤 eye, T12와 `[CH]`의 채널 모델 합계, `[SB]` 읽기 1,716개), 나머지 줄은 동일하다. T2의 `PRE +11 ACT`는 그 사이에 bank 1의 REFpb(tRFCpb 8)가 삽입되었기 때문이다.</sub>
+<sub>tag `review-4`의 Verilator 출력이다(`review-3`와 비교해 T12 줄의 문구와 회귀 종료 `[CH]` 줄만 다르다). T16 디버그 사례의 trace dump는 [DFD](#dfd-trace-카운터-misr-디버그-사례) 절 참조. T13의 고장별 24줄은 [MBIST](#mbist-march-알고리즘과-검출표) 절에 표로 정리했다. ModelSim은 난수 생성기 차이로 랜덤 입력 기반 수치만 다르고(T3의 읽기 수와 row hit, T9 랜덤 스트림의 소수 둘째 자리, T11 랜덤 eye, T12와 `[CH]`의 채널 모델 합계, `[SB]` 읽기 1,716개), 나머지 줄은 동일하다. T2의 `PRE +11 ACT`는 그 사이에 bank 1의 REFpb(tRFCpb 8)가 삽입되었기 때문이다.</sub>
 
 ![T4 파형. 쓰기 요청은 다음 클럭에 응답하고, 바로 뒤 읽기는 쓰기 큐에서 답한다. 쓰기가 나간 뒤의 읽기는 핀의 RD, RDQS beat, rddata_valid를 거쳐 응답한다](docs/images/wave_t4_channel.png)
 
-<sub>T4, commit `0193c04`의 Verilator VCD(가운데 idle 7.1 ns는 생략). ① 쓰기 요청(호스트 주소 `1D1` = bank 2, row 07, col 1) 수락 다음 클럭에 응답한다(posted). ② 직후 동일 주소 읽기는 쓰기 큐에서 `A5A5_5A5A`로 응답하고 `pin_cca`에는 RD가 없다. 동일 클럭에 ACT b2 r07이 `pin_rca`로 출력된다. ③ tRCD 3클럭 후 WR b2 c1, 다음 클럭에 `wrdata_en`, 이어서 TX beat 2개(UI 순서 `5A 5A A5 A5`)와 WDQS. 그 사이 per-bank refresh(REFpb b0, b1)가 행 버스로 발행된다. ④ 쓰기 발행 후 동일 주소를 재읽기하면 RD b2 c1이 핀으로 출력되고, ⑤ RDQS beat 2개가 Gray FIFO를 거쳐 핀 RD 6클럭 후 `rddata_valid`, 요청 9클럭 후 응답이다.</sub>
+<sub>T4, tag `mc-v4`의 Verilator VCD(가운데 idle 7.1 ns는 생략). ① 쓰기 요청(호스트 주소 `1D1` = bank 2, row 07, col 1) 수락 다음 클럭에 응답한다(posted). ② 직후 동일 주소 읽기는 쓰기 큐에서 `A5A5_5A5A`로 응답하고 `pin_cca`에는 RD가 없다. 동일 클럭에 ACT b2 r07이 `pin_rca`로 출력된다. ③ tRCD 3클럭 후 WR b2 c1, 다음 클럭에 `wrdata_en`, 이어서 TX beat 2개(UI 순서 `5A 5A A5 A5`)와 WDQS. 그 사이 per-bank refresh(REFpb b0, b1)가 행 버스로 발행된다. ④ 쓰기 발행 후 동일 주소를 재읽기하면 RD b2 c1이 핀으로 출력되고, ⑤ RDQS beat 2개가 Gray FIFO를 거쳐 핀 RD 6클럭 후 `rddata_valid`, 요청 9클럭 후 응답이다.</sub>
 
 <details>
-<summary>모듈별 Code Coverage (commit <code>e61e90d</code>, Verilator)</summary>
+<summary>모듈별 Code Coverage (tag <code>review-3</code>, Verilator)</summary>
 
 | 모듈 | Line | Branch | Toggle |
 | --- | ---: | ---: | ---: |
@@ -352,7 +352,7 @@ beats_per_burst = BL ÷ DDR_BITS  = 2   → PHY beat 20 bit (2 UI × 10핀)
 | loopback | – | 100.0% | 67.0% |
 | **전체 (`rtl/` 35개 모듈)** | **96.9%** | **91.5%** | **80.2%** |
 
-Verilator `--coverage-line --coverage-toggle`로 회귀 전체를 수행하고 `rtl/` 파일만 집계했다. 동일 모듈의 인스턴스는 병합했다(어느 인스턴스든 도달하면 커버). 표에 없는 top, dft_top, phy_clk도 전체에 들어 있다. 이전 in-order MC 시절(`4feb39f`)에는 87.5 / 96.6 / 56.6%였고, toggle은 T3의 랜덤 주소 · 데이터로 올랐다. `prbs`의 branch는 출력 레지스터 파라미터(`REG_OUT`)의 두 분기가 인스턴스마다 하나씩만 사용되어 낮다. `8af801b`(MBIST 전)에는 95.8 / 89.1 / 83.7%였고, toggle이 내려간 것은 MBIST의 넓은 레지스터(첫 실패 비트 32개, 주소, 로그)가 solid background 시험에서 일부 값만 거치기 때문이다(`f018966`에서 `mbist` toggle 59.1%, T14의 넓은 영역 실행으로 81.2%). `f018966`에는 96.0 / 89.4 / 81.8%였다. `6c29d60`에는 95.6 / 89.6 / 80.3%였다. SECDED 인코더 · 디코더는 데이터 ECC 트래픽과 self-test를 지나며 모두 100%가 됐다. `ffc073d`에는 95.9 / 90.8 / 78.7%, `14fec6e`에는 95.5 / 91.4 / 78.8%였다. `3d596a4`에서 T16이 trigger source 전체와 ERRCNT clear 경로를 수행해, `dfd` · `err_cnt`의 line이 75 · 66.7%에서 100%가 되었다(96.9 / 91.4 / 79.5%). `e61e90d`에서는 T13이 읽기 레벨링을 1회 추가 수행해 `rd_train` toggle이 70.5 → 86.3%가 되었다.
+Verilator `--coverage-line --coverage-toggle`로 회귀 전체를 수행하고 `rtl/` 파일만 집계했다. 동일 모듈의 인스턴스는 병합했다(어느 인스턴스든 도달하면 커버). 표에 없는 top, dft_top, phy_clk도 전체에 들어 있다. 이전 in-order MC 시절(`e12`)에는 87.5 / 96.6 / 56.6%였고, toggle은 T3의 랜덤 주소 · 데이터로 올랐다. `prbs`의 branch는 출력 레지스터 파라미터(`REG_OUT`)의 두 분기가 인스턴스마다 하나씩만 사용되어 낮다. `chip-sta`(MBIST 전)에는 95.8 / 89.1 / 83.7%였고, toggle이 내려간 것은 MBIST의 넓은 레지스터(첫 실패 비트 32개, 주소, 로그)가 solid background 시험에서 일부 값만 거치기 때문이다(`mbist`에서 `mbist` toggle 59.1%, T14의 넓은 영역 실행으로 81.2%). `mbist`에는 96.0 / 89.4 / 81.8%였다. `repair`에는 95.6 / 89.6 / 80.3%였다. SECDED 인코더 · 디코더는 데이터 ECC 트래픽과 self-test를 지나며 모두 100%가 됐다. `ecc`에는 95.9 / 90.8 / 78.7%, `test-port`에는 95.5 / 91.4 / 78.8%였다. `review-2`에서 T16이 trigger source 전체와 ERRCNT clear 경로를 수행해, `dfd` · `err_cnt`의 line이 75 · 66.7%에서 100%가 되었다(96.9 / 91.4 / 79.5%). `review-3`에서는 T13이 읽기 레벨링을 1회 추가 수행해 `rd_train` toggle이 70.5 → 86.3%가 되었다.
 
 </details>
 
@@ -374,7 +374,7 @@ DBI-AC는 beat마다 직전 UI에 실제로 출력된 바이트와 비교해, DQ
 | 균등 랜덤 연속 스트림 40,000 UI (블록) | 전이 | 4.00 | 4.16 | **3.38** |
 | | high | 4.00 | 3.27 | 4.36 |
 
-<sub>칩 핀 값은 T9가 쓰기 beat의 UI마다 핀에서 앞 UI(앞 beat의 마지막 UI, 비어 있으면 0) 대비로 측정한 값이다(commit `8af801b`). 쓰기는 bank group 2개를 교대로 tCCD_S = 1 간격으로 연속되므로 버스트 경계를 넘는 전이도 포함된다. 55/AA의 off가 8이 아닌 7.74인 것은 refresh 등에 의한 idle 후 첫 UI(idle 0 → `55`, 4개)가 포함되기 때문이다. 랜덤 스트림은 버스트가 연속되는 경우이며, 이항분포 기대값(off 4.00, DC 4.16, AC 3.37)과 ±0.05 이내 일치 여부를 T9가 검사한다.</sub>
+<sub>칩 핀 값은 T9가 쓰기 beat의 UI마다 핀에서 앞 UI(앞 beat의 마지막 UI, 비어 있으면 0) 대비로 측정한 값이다(tag `chip-sta`). 쓰기는 bank group 2개를 교대로 tCCD_S = 1 간격으로 연속되므로 버스트 경계를 넘는 전이도 포함된다. 55/AA의 off가 8이 아닌 7.74인 것은 refresh 등에 의한 idle 후 첫 UI(idle 0 → `55`, 4개)가 포함되기 때문이다. 랜덤 스트림은 버스트가 연속되는 경우이며, 이항분포 기대값(off 4.00, DC 4.16, AC 3.37)과 ±0.05 이내 일치 여부를 T9가 검사한다.</sub>
 
 - **두 규칙은 서로 다른 것을 줄인다.** DC는 high 핀 수를, AC는 전이 수를 줄인다. 랜덤에 가까운 데이터에서 DC는 오히려 전이를 조금 늘리고, AC는 high를 조금 늘린다.
 - **AC는 전이가 집중된 데이터에서 효과가 크다.** 모든 DQ가 매 UI 바뀌는 `55/AA`에서 DC는 효과가 없고(beat마다 1이 4개), AC는 DQ를 고정하고 DBI 핀만 토글한다.
@@ -384,11 +384,11 @@ AC 규칙은 직렬 체인이다. beat b의 기준은 beat b−1의 반전 출�
 
 | `hsl_dbi` (Nangate45 typical, 배선 없음) | 면적 | Cell | 입력 → 출력 최대 지연 |
 | --- | ---: | ---: | ---: |
-| DC만 (commit `4d38ae9`) | 130 µm² | 101 | 0.449 ns |
+| DC만 (tag `readme-kpi`) | 130 µm² | 101 | 0.449 ns |
 | DC + AC, mux 체인 (기본) | 289 µm² | 224 | **0.882 ns** |
 | DC + AC, 직렬 (`AC_SERIAL = 1`) | 301 µm² | 229 | 1.822 ns |
 
-<sub>`syn/ppa_block.sh`(sv2v → Yosys 0.52 → OpenSTA 3.1, 입력 BUF_X1 구동, 출력 2 fF). 직렬 구조는 이 블록 단독으로 컨트롤러 주기 1.25 ns를 초과한다. 칩 STA(`8af801b`)에서 컨트롤러의 쓰기 데이터 플롭 → payload mux → DBI-AC → 레인 shift → TX 워드 레지스터는 +0.130 ns로 통과했고, PRBS 워드 레지스터 출력 적용 전에는 PRBS 경로가 −0.136 ns였다([STA](#sta-세-클럭과-cdc)).</sub>
+<sub>`syn/ppa_block.sh`(sv2v → Yosys 0.52 → OpenSTA 3.1, 입력 BUF_X1 구동, 출력 2 fF). 직렬 구조는 이 블록 단독으로 컨트롤러 주기 1.25 ns를 초과한다. 칩 STA(`chip-sta`)에서 컨트롤러의 쓰기 데이터 플롭 → payload mux → DBI-AC → 레인 shift → TX 워드 레지스터는 +0.130 ns로 통과했고, PRBS 워드 레지스터 출력 적용 전에는 PRBS 경로가 −0.136 ns였다([STA](#sta-세-클럭과-cdc)).</sub>
 
 ## Mission 데이터패스: CA 핀, 1.6 GHz beat, RDQS
 
@@ -400,9 +400,9 @@ RD        : DRAM ─ RL ─▶ beat0, beat1 on RDQS ─▶ 캡처 플롭(RDQS) �
 
 컨트롤러 클럭(800 MHz)당 버스트 1개(4 UI × DQ 8)를 출력하므로 핀 기준 DQ당 3.2 Gb/s에 해당한다. UI 직렬화와 지연선, 샘플러는 아날로그 영역이고, 디지털은 `clk_phy` beat와 strobe 패턴까지 담당한다(구조 B).
 
-| 항목 (commit `ffc073d`) | 결과 |
+| 항목 (tag `ecc`) | 결과 |
 | --- | --- |
-| 이전 in-order MC 기준 트래픽: 한 row에 WR 16 → RD 16 연속 (첫 쓰기 요청 → 마지막 읽기 응답) | 162 → **81 클럭**(ECC의 읽기 단계 전 `8af801b`에서는 77). 읽기 16개는 모두 핀을 경유했다. 이전 MC는 동일 뱅크의 컬럼 명령 간에도 tWR · tRTP를 대기했고, 현재는 동일 bank group의 tCCD_L 2클럭과 WR → RD 전환(tWTR_L 4)만 남는다 |
+| 이전 in-order MC 기준 트래픽: 한 row에 WR 16 → RD 16 연속 (첫 쓰기 요청 → 마지막 읽기 응답) | 162 → **81 클럭**(ECC의 읽기 단계 전 `chip-sta`에서는 77). 읽기 16개는 모두 핀을 경유했다. 이전 MC는 동일 뱅크의 컬럼 명령 간에도 tWR · tRTP를 대기했고, 현재는 동일 bank group의 tCCD_L 2클럭과 WR → RD 전환(tWTR_L 4)만 남는다 |
 | 핀의 명령 간격 (T2) | ACT → WR 3, WR → PRE 4, PRE → ACT 3, ACT → RD 3 클럭. 모두 규칙의 최소값이다 |
 | 열린 row 읽기 하나 (T12) | 요청 → 응답 10 클럭, 그중 핀의 RD → `rddata_valid`가 7 클럭(ECC의 읽기 단계 전에는 9 · 6) |
 | Bottleneck: 진행 중 RD 수 | 컨트롤러는 RD in-flight를 최대 4개(`RD_PIPE`)로 제한하고, RD 1개는 발행 클럭부터 data_valid 수신까지 슬롯을 점유한다. 컨트롤러 저장소의 모델에서는 3클럭이지만 본 PHY에서는 8클럭이라, 읽기 전용 트래픽은 데이터 버스의 50%까지만 사용한다. bank group 2개에 걸친 읽기 32개에 97클럭이 소요된다(T12, ECC의 읽기 단계 전에는 76). 읽기 반환 FIFO를 PHY 왕복 지연만큼 확장하는 것이 향후 과제다 |
@@ -413,7 +413,7 @@ RD        : DRAM ─ RL ─▶ beat0, beat1 on RDQS ─▶ 캡처 플롭(RDQS) �
 | `hsl_tx_gear` (40 bit → 20 bit × 2) | 325 µm² | 130 | 44 |
 | `hsl_phy_mis` (CA, shift, 기어, RDQS 캡처, 깊이 4 × 40 bit FIFO, 복원) | 2,827 µm² | 1,088 | 352 |
 
-<sub>`syn/ppa_block.sh`, `hsl_phy_mis`는 commit `0193c04`(DFI 입력), `hsl_tx_gear`는 `6a5a4ce`.</sub>
+<sub>`syn/ppa_block.sh`, `hsl_phy_mis`는 tag `mc-v4`(DFI 입력), `hsl_tx_gear`는 `datapath`.</sub>
 
 ## 읽기 레벨링: 지연선 코드 스윕
 
@@ -431,7 +431,7 @@ RD        : DRAM ─ RL ─▶ beat0, beat1 on RDQS ─▶ 캡처 플롭(RDQS) �
 | --- | ---: | ---: | ---: | ---: |
 | `hsl_rd_train` | 2,551 µm² | 1,361 | 228 | 0.707 ns |
 
-<sub>commit `381dd5b`. FF는 레인당 27개(현재 구간 시작 · 길이, 최고 구간 시작 · 길이, 학습 코드) × 8과 코드 · 상태다. 현재는 모든 레인이 동일 코드로 함께 스윕하므로, 학습 코드를 최장 구간에서 직접 계산하면 레인당 5 FF를 추가 절감할 수 있다.</sub>
+<sub>tag `leveling`. FF는 레인당 27개(현재 구간 시작 · 길이, 최고 구간 시작 · 길이, 학습 코드) × 8과 코드 · 상태다. 현재는 모든 레인이 동일 코드로 함께 스윕하므로, 학습 코드를 최장 구간에서 직접 계산하면 레인당 5 FF를 추가 절감할 수 있다.</sub>
 
 ## 레인 리페어: 검출 → 재매핑 → 재검사
 
@@ -454,8 +454,8 @@ shift는 `hsl_phy_mis`에서 버스트의 4개 심볼 모두에 적용된다(쓰
 | 블록 (Nangate45 typical) | 면적 | Cell | FF | 최대 경로 |
 | --- | ---: | ---: | ---: | ---: |
 | `hsl_lane_shift` (TX + RX) | 61 µm² | 54 | 0 | 0.227 ns |
-| 이전 치환 방식 `hsl_lane_repair` × 4 beat (TX만, commit `4d38ae9`) | 143 µm² | 136 | 0 | 0.177 ns |
-| `hsl_lane_bist` (PRBS7 2개, 쓰기 → 큐 비움 → 읽기, 레인 비교, commit `0193c04`) | 630 µm² | 342 | 54 | 0.740 ns |
+| 이전 치환 방식 `hsl_lane_repair` × 4 beat (TX만, tag `readme-kpi`) | 143 µm² | 136 | 0 | 0.177 ns |
+| `hsl_lane_bist` (PRBS7 2개, 쓰기 → 큐 비움 → 읽기, 레인 비교, tag `mc-v4`) | 630 µm² | 342 | 54 | 0.740 ns |
 
 <sub>`syn/ppa_block.sh`. 치환 방식은 버스트(4 beat × 8 bit) 단계에서 beat마다 인스턴스가 1개씩 필요했고 RED로 이동할 비트를 선택하는 mux가 framer에 별도로 있었다. shift는 UI 심볼 단위로 적용해 1세트로 TX와 RX를 함께 처리한다.</sub>
 
@@ -469,7 +469,7 @@ shift는 `hsl_phy_mis`에서 버스트의 4개 심볼 모두에 적용된다(쓰
 | March X | {⇕(w0); ⇑(r0,w1); ⇓(r1,w0); ⇕(r0)} | 6 | 48연산, 616클럭 |
 | March C- | {⇕(w0); ⇑(r0,w1); ⇑(r1,w0); ⇓(r0,w1); ⇓(r1,w0); ⇕(r0)} | 10 | 80연산, 1,021클럭 |
 
-- **연산 단위 순차 발행.** 컨트롤러는 다른 주소 간 요청 순서를 재정렬한다(FR-FCFS, 쓰기 배치). 다중 발행 시 배열 수신 순서가 March 순서와 달라지는데, coupling fault는 aggressor 쓰기가 victim 읽기보다 먼저 배열에 반영되어야 검출된다. 쓰기 후에는 응답 → `q_empty`(WR 핀 출력) → 4클럭(데이터 배열 반영)을, 읽기 후에는 응답을 대기한다. 연산당 약 13.2클럭이다(March C- 64워드: 640연산, 8,443클럭, commit `ffc073d`. ECC 경로의 읽기 단계 전 `f018966`에서는 8,239클럭).
+- **연산 단위 순차 발행.** 컨트롤러는 다른 주소 간 요청 순서를 재정렬한다(FR-FCFS, 쓰기 배치). 다중 발행 시 배열 수신 순서가 March 순서와 달라지는데, coupling fault는 aggressor 쓰기가 victim 읽기보다 먼저 배열에 반영되어야 검출된다. 쓰기 후에는 응답 → `q_empty`(WR 핀 출력) → 4클럭(데이터 배열 반영)을, 읽기 후에는 응답을 대기한다. 연산당 약 13.2클럭이다(March C- 64워드: 640연산, 8,443클럭, tag `ecc`. ECC 경로의 읽기 단계 전 `mbist`에서는 8,239클럭).
 - **결과**: 실패 읽기 수(포화), 첫 실패 읽기의 호스트 주소와 불일치 비트(start 시 clear, 실패가 없으면 0), 실패 워드 로그 16개(`{row offset, col}`, 워드당 1회, 17번째부터는 overflow 비트. start는 개수만 0으로 초기화하고 항목은 유지하므로 `MBIST[8:4]` 미만만 이번 실행 결과). [repair](#repair-bira-spare-fuse)의 BIRA가 이 로그를 사용한다.
 - **고장 주입**: 채널 모델의 배열에 비트 단위 고장을 최대 4개 주입한다. stuck-at(SA), 전이(TF ↑ · ↓), 서로 다른 두 워드 사이의 inversion · idempotent · state coupling(CFin, CFid, CFst)이다. [`tb/march_ref.py`](tb/march_ref.py)가 동일 규칙으로 동작하는 참조 March 시뮬레이터이며, 기대 검출표를 생성한다.
 
@@ -482,20 +482,20 @@ shift는 `hsl_phy_mis`에서 버스트의 4개 심볼 모두에 적용된다(쓰
 | CFst (aggressor 상태 × victim 값 × 순서) | 8 | 4 | 5 | 8 |
 | **합계 (T13 = 참조)** | **24** | **13** | **17** | **24** |
 
-<sub>T13이 고장을 1개씩 주입하고 3개 알고리즘을 수행해, 고장별 검출 여부의 참조 일치와 첫 실패가 victim 워드 · 비트인지 확인한다(commit `f018966`, 두 시뮬레이터 동일 결과). MATS+는 마지막 w0 이후 읽기가 없어 TF ↓를 검출하지 못하고, March X는 마지막 ⇕(r0)으로 검출한다. CFid와 CFst의 두 순서(aggressor가 victim보다 앞 · 뒤)를 모두 검출하려면 March C-처럼 두 방향 각각에서 r0,w1과 r1,w0이 모두 있어야 한다.</sub>
+<sub>T13이 고장을 1개씩 주입하고 3개 알고리즘을 수행해, 고장별 검출 여부의 참조 일치와 첫 실패가 victim 워드 · 비트인지 확인한다(tag `mbist`, 두 시뮬레이터 동일 결과). MATS+는 마지막 w0 이후 읽기가 없어 TF ↓를 검출하지 못하고, March X는 마지막 ⇕(r0)으로 검출한다. CFid와 CFst의 두 순서(aggressor가 victim보다 앞 · 뒤)를 모두 검출하려면 March C-처럼 두 방향 각각에서 r0,w1과 r1,w0이 모두 있어야 한다.</sub>
 
 | 그 밖의 확인 (T13) | 결과 |
 | --- | --- |
 | 실패 워드 로그 | 4 × 16 영역에 SA1 (+0, 3) · SA0 (+2, 9) · TF ↑ (+3, 15): 처음 실패한 순서로 `03 29 3F`, 실패 읽기 7개 |
 | 로그 overflow | DQ 핀 5 stuck-at-1: 모든 r0이 실패(64워드 × 3 = 192), 로그 16개 full + overflow 비트, 불일치 비트 `20202020`(DQ5의 4개 UI) |
-| 엔진 2개, 포트 1개 | 레인 BIST와 MBIST가 하나의 테스트 포트를 공유한다. 한 엔진 동작 중(또는 동일 클럭에) 수신한 다른 엔진의 start는 보류 후 포트가 비면 실행한다. 대기 중 해당 엔진은 busy와 대기 비트로 표시되어, polling이 이전 실행의 done · pass를 읽지 않는다(`e61e90d`). 두 순서 모두 실행 · PASS, 동시 busy 클럭 0 |
-| 포트가 닫힌 start (`3d596a4`) | MISSION에서 PHY를 끈 채(요청 포트 닫힘) 레인 BIST · MBIST · 읽기 레벨링을 시작: 셋 다 요청 없이 바로 done과 refused, pass 0. BIRA는 거절된 MBIST를 수리 불가로 본다 |
+| 엔진 2개, 포트 1개 | 레인 BIST와 MBIST가 하나의 테스트 포트를 공유한다. 한 엔진 동작 중(또는 동일 클럭에) 수신한 다른 엔진의 start는 보류 후 포트가 비면 실행한다. 대기 중 해당 엔진은 busy와 대기 비트로 표시되어, polling이 이전 실행의 done · pass를 읽지 않는다(`review-3`). 두 순서 모두 실행 · PASS, 동시 busy 클럭 0 |
+| 포트가 닫힌 start (`review-2`) | MISSION에서 PHY를 끈 채(요청 포트 닫힘) 레인 BIST · MBIST · 읽기 레벨링을 시작: 셋 다 요청 없이 바로 done과 refused, pass 0. BIRA는 거절된 MBIST를 수리 불가로 본다 |
 
 - **start 보류 방식 채택 배경**: 읽기 레벨링은 자신이 발행한 레인 BIST start 후 busy assert를 대기한다. MBIST 중이라는 이유로 start를 폐기하면 읽기 레벨링이 Hang된다. 동일 클럭에 둘 다 수신되면 레인 BIST가 우선이다.
 - **요청 포트 플롭 출력**: 초기 구현은 주소를 조합 논리로 생성했다(가변 shift, row 덧셈, XOR 맵, 0.78 ns). 칩 STA에서 해당 경로가 컨트롤러의 주소 비교와 `req_ready` 앞단에 직결되어 −0.749 ns였다. 연산마다 주소 · 데이터 · 로그 키를 1클럭 선계산해(`S_LOAD`) 플롭에서 출력하도록 변경해, DFT 시작 실패 경로를 제거했다.
 - **포트 close 상태 start 거절**: 엔진은 요청 포트의 `req_ready`를 대기하므로, 초기 구현은 포트 close 상태에서 시작하면 busy로 고착되었다(리뷰). 현재는 start 시 포트 상태(MISSION이고 `phy_en`)를 확인하고, close면 해당 클럭에 done과 refused를 set하고 결과를 초기화한다. 동작 중 포트가 close되는 경우는 처리하지 않으며 soft reset으로 복구한다.
-- **응답 비교를 레지스터로**: 읽기 응답과 기대값의 차이를 응답 클럭에 레지스터로 받고(`S_RWAIT`), 실패 수 · 첫 실패 · 로그는 다음 클럭(`S_NEXT`)에 기록한다. 컨트롤러 응답 FIFO → 비교 → 로그 중복 검사가 한 클럭에 붙어 칩 STA에서 −0.099 ns였다(끝점 88개). 다음 연산은 어차피 `S_NEXT`를 지나므로 실행 클럭 수는 같다(`3d596a4`).
-- **면적** (칩 넷리스트): `hsl_mbist` 2,849 µm² · FF 264(`f018966`) → 3,086 µm² · FF 298(`3d596a4`, 읽기 차이 레지스터 32 bit와 거절 비트) → 3,117 µm²(`e61e90d`, start 때 첫 실패 기록 지우기). 로그 16 × 8 bit와 중복 검사 비교기 16개가 큰 몫이다.
+- **응답 비교를 레지스터로**: 읽기 응답과 기대값의 차이를 응답 클럭에 레지스터로 받고(`S_RWAIT`), 실패 수 · 첫 실패 · 로그는 다음 클럭(`S_NEXT`)에 기록한다. 컨트롤러 응답 FIFO → 비교 → 로그 중복 검사가 한 클럭에 붙어 칩 STA에서 −0.099 ns였다(끝점 88개). 다음 연산은 어차피 `S_NEXT`를 지나므로 실행 클럭 수는 같다(`review-2`).
+- **면적** (칩 넷리스트): `hsl_mbist` 2,849 µm² · FF 264(`mbist`) → 3,086 µm² · FF 298(`review-2`, 읽기 차이 레지스터 32 bit와 거절 비트) → 3,117 µm²(`review-3`, start 때 첫 실패 기록 지우기). 로그 16 × 8 bit와 중복 검사 비교기 16개가 큰 몫이다.
 
 ## Repair: BIRA, spare, fuse
 
@@ -532,7 +532,7 @@ MBIST (March C-) ─▶ 실패 워드 로그 16개 ─▶ BIRA ─▶ apply ─�
 - **fuse**: program 시 항목별 SECDED (39,32) 인코딩 워드를 programming한다(fuse bit는 0 → 1만). 리셋 해제 시 fuse 워드 4개를 디코더로 읽어 표를 구성한다. 1 bit 오류는 정정 후 카운트, 2 bit 오류는 카운트 후 해당 항목을 폐기한다(빈 항목, `FUSE[15:12]`에 표시). 미프로그램 fuse(모두 0)는 유효한 부호어로 빈 표가 된다. program은 1회만 수행한다: blank check가 없어, 이미 programming된 워드에 재program하면 새 부호어가 OR로 누적되어 워드가 손상된다. 추가 수리에는 새 fuse 워드가 필요하다(범위 외).
 - **STA 기반 구조 결정**: BIRA의 row · col 개수를 결정과 동일 클럭에 직렬 증가 체인으로 카운트하면 −0.318 ns였다. 일치 벡터 → 균형 popcount로 변경하고 결정 앞에 레지스터를 배치했다(항목당 3클럭). fuse 읽기 데이터도 입력 지연 0.5 ns 후 디코더를 직결하면 −0.256 ns라 레지스터로 선수신한다.
 
-| T14 (commit `6c29d60`) | 결과 |
+| T14 (tag `repair`) | 결과 |
 | --- | --- |
 | A: 실패 워드 8개 | row +1에 3개(spare col 2개보다 많음 → row), col 5에 3개(→ col), row +6에 2개(col이 하나 남아 → row). 표 `AC10 AC60 AC05 0000`, 재시험 PASS, spare로 간 배열 접근 460 |
 | B: hard repair | fuse 프로그램 → 표 비움 → 칩 리셋: fuse 로드가 4항목을 되살리고 재시험 PASS |
@@ -541,7 +541,7 @@ MBIST (March C-) ─▶ 실패 워드 로그 16개 ─▶ BIRA ─▶ apply ─�
 | E: greedy가 못 고치는 맵 | (+10, 0) (+11, 9) (+13, 10) (+14, 8) (+14, 14): greedy는 row +10, +11을 쓰고 spare가 모자란다. 순서 탐색은 row +10 · +14, col 9 · 10으로 고치고 재시험 PASS |
 | F: 랜덤 맵 12개(3–8워드, 8 × 16) | BIRA의 판정과 할당이 TB 참조(동일 규칙의 SV 재구현)와 12개 모두 일치. 수리 가능 9개(greedy 기준 8개) 모두 재시험 PASS |
 
-- **면적** (`6c29d60`, 칩 넷리스트): `hsl_bira` 1,975 µm² · FF 127, `hsl_repair` 1,152 µm² · FF 122, SECDED 인코더 122 · 디코더 348 µm². BIRA의 대부분은 항목 16개에 대한 row · col 비교와 popcount, 탐색 전 상태 저장이다.
+- **면적** (`repair`, 칩 넷리스트): `hsl_bira` 1,975 µm² · FF 127, `hsl_repair` 1,152 µm² · FF 122, SECDED 인코더 122 · 디코더 348 µm². BIRA의 대부분은 항목 16개에 대한 row · col 비교와 popcount, 탐색 전 상태 저장이다.
 
 ## ECC: SECDED, 주입, 로그, self-test
 
@@ -561,7 +561,7 @@ MBIST (March C-) ─▶ 실패 워드 로그 16개 ─▶ BIRA ─▶ apply ─�
 | 오류 주입 | `ECC_INJ`(데이터 비트)와 `ECC[14:8]`(검사 비트) 마스크를 다음 쓰기 버스트 하나에만 XOR한다. 뒤집힌 값이 DRAM에 저장되므로 읽기 경로 전체를 시험한다 |
 | 디코더 self-test | 고정 워드의 정상 codeword 1, 1 bit 오류 39, 인접 2 bit 오류 38, 총 78개를 데이터 경로 디코더에 입력해(읽기 반환 레지스터로 로드) 정정 데이터와 ce · ue를 확인하고 불일치 개수를 카운트한다. PHY idle 시 수행한다 |
 
-| T15 (commit `ffc073d`) | 결과 |
+| T15 (tag `ecc`) | 결과 |
 | --- | --- |
 | self-test | 78개 PASS. 정정 플래그(`dec_ce`)를 0으로 강제하면 FAIL, 39개 불일치 |
 | 깨끗한 트래픽 | bank 3 row 40의 16워드 쓰기 · 읽기, 오류 0 |
@@ -572,7 +572,7 @@ MBIST (March C-) ─▶ 실패 워드 로그 16개 ─▶ BIRA ─▶ apply ─�
 
 - **STA 기반 구조 결정**: 인코더는 원시 워드를 TX 워드와 함께 레지스터로 수신한 후 TX 기어의 E1 엣지까지 반 클럭 내에 동작한다(`clk_phy` +0.044 ns, 현재 해당 클럭의 최악). 주입 데이터 비트도 자기 lane shift를 거쳐 TX 워드 레지스터 후단에서 XOR한다. 디코더 앞에는 레지스터 단이 있고, self-test는 그 레지스터에 codeword를 주입하므로 디코더 앞에 mux가 없다. 카운터와 로그는 디코더 플래그를 1클럭 후에 수신한다. RD 추적은 컨트롤러 명령 출력이 아닌 CA 레지스터 기준이며, 루프백 RD는 레지스터된 명령으로 응답한다. RDQS 도메인 FIFO 쓰기도 레지스터 기준으로 수행한다.
 - **대가**: 읽기 지연이 한 클럭 늘었다(열린 row 읽기 9 → 10, 핀의 RD → `rddata_valid` 6 → 7). 컨트롤러는 RD를 4개까지만 띄우므로, bank group 두 개에 걸친 읽기 32개가 76 → 97 클럭이 됐다. `RD_PIPE`를 PHY 왕복에 맞추는 것이 해결책이다(컨트롤러 저장소).
-- **면적** (`ffc073d`): `hsl_ecc` 1,960 µm² · FF 153(카운터 32, self-test 파이프, 로그), SECDED 인코더 122 · 디코더 359 µm². 계층 유지 합성이라 self-test용 상수 입력 인코더도 별도 1세트로 집계되어 122 µm²가 추가된다.
+- **면적** (`ecc`): `hsl_ecc` 1,960 µm² · FF 153(카운터 32, self-test 파이프, 로그), SECDED 인코더 122 · 디코더 359 µm². 계층 유지 합성이라 self-test용 상수 입력 인코더도 별도 1세트로 집계되어 122 µm²가 추가된다.
 
 ## DFD: trace, 카운터, MISR, 디버그 사례
 
@@ -615,8 +615,8 @@ t= 72  RD b3  data
 4. **해석**: 3회 모두 동일 패턴이다. `REFpb b3`(t = 52) → tRFCpb 8클럭 후 `ACT` → REFpb 11클럭 후 첫 `RD b3` → 해당 RD 8클럭 후 정정 오류(핀 RD에서 디코더 플래그까지의 지연). refresh 직후 첫 읽기 몇 워드만 오류가 발생한다는 가설을 도출했다. REFpb 이전의 RD 7개(t = 33–46)는 오류가 없었다.
 5. **확인**: 주입 버그를 비활성화하면 동일 트래픽 200개에서 오류 0이다.
 
-- **trigger source** (T16, `3d596a4`): 수동과 ECC 정정(위 사례) 외에 bank 명령(bank 2의 REFpb), MBIST 실패(DQ 핀 5 stuck-at-1), PRBS 오류(PRBS를 켠 레인 BIST), ECC 정정 불가(2 bit 주입)를 각각 설정했고, 매번 해당 이벤트 항목에 trigger 표시 후 정지했다. 초기 구현은 카운터 변화만으로 이벤트를 판정해 ECC clear · ERRCNT clear · MBIST 재시작에도 trigger가 발생했다(리뷰). 동일 시험이 이 3가지에서 trigger 미발생을 확인하며, 이전 RTL에서는 3건 FAIL이다.
-- **면적** (`796d969`): `hsl_dfd` 6,019 µm² · FF 701. 거의 trace 512 bit(플롭)이다. 실제 칩이라면 trace는 SRAM 매크로로 둔다.
+- **trigger source** (T16, `review-2`): 수동과 ECC 정정(위 사례) 외에 bank 명령(bank 2의 REFpb), MBIST 실패(DQ 핀 5 stuck-at-1), PRBS 오류(PRBS를 켠 레인 BIST), ECC 정정 불가(2 bit 주입)를 각각 설정했고, 매번 해당 이벤트 항목에 trigger 표시 후 정지했다. 초기 구현은 카운터 변화만으로 이벤트를 판정해 ECC clear · ERRCNT clear · MBIST 재시작에도 trigger가 발생했다(리뷰). 동일 시험이 이 3가지에서 trigger 미발생을 확인하며, 이전 RTL에서는 3건 FAIL이다.
+- **면적** (`dfd`): `hsl_dfd` 6,019 µm² · FF 701. 거의 trace 512 bit(플롭)이다. 실제 칩이라면 trace는 SRAM 매크로로 둔다.
 
 ## IEEE 1500 방식 시험 포트
 
@@ -637,13 +637,13 @@ WRCK  ─┐  ┌──┐  ┌──      Shift · Capture: WRCK 상승 엣지
 - **클럭**: WRCK 도메인을 따로 두지 않고 컨트롤러 클럭으로 오버샘플한다. 모든 입력이 2-FF 동기화를 지나고 WRCK 엣지를 clk에서 찾는다. WRCK는 clk보다 8배 이상 느려야 한다(T17은 20 ns = 16 clk). 그래서 STA에 새 클럭도 CDC도 없다. 대가는 WRCK 속도 상한이다.
 - **CSR 접근**: 단일 레지스터로 모든 CSR(MBIST, BIRA · repair · fuse, ECC, trace, REMAP)에 접근한다. 접근 1–2클럭 동안 포트가 CSR 버스를 점유하므로 호스트측 `cfg_*`는 idle이어야 한다.
 - **리셋**: always-on 리셋(`rst_sync_n`)을 적용해 soft reset에도 WIR가 유지된다. WRSTN을 low로 구동하면 WIR가 BYPASS로 복귀한다.
-- **T17** (`14fec6e`): ID가 `HSL1`, WIR capture가 현재 명령, WBY가 `B2` → `64`(한 비트 지연), CSR 레지스터로 ID CSR을 읽고, MBIST March C-를 직렬 포트만으로 시작해 폴링 두 번(82 bit씩)에 PASS. 호스트 CSR로 읽은 상태와 같다.
+- **T17** (`test-port`): ID가 `HSL1`, WIR capture가 현재 명령, WBY가 `B2` → `64`(한 비트 지연), CSR 레지스터로 ID CSR을 읽고, MBIST March C-를 직렬 포트만으로 시작해 폴링 두 번(82 bit씩)에 PASS. 호스트 CSR로 읽은 상태와 같다.
 - **면적**: `hsl_w1500` 1,369 µm² · FF 170(41 bit shift · update 레지스터, 읽기 보관, 동기화기).
 - **없는 것**: WBR(경계 레지스터)과 EXTEST가 없어 핀 하나하나를 몰고 볼 수는 없다. DBI · RED 핀 고장 시험(레인 BIST로 보이지 않는 것)은 아직 남아 있다.
 
 ## PPA · PD 인계
 
-칩 STA가 보는 넷리스트의 면적이다(commit `e61e90d`, `bash syn/sta_chip.sh`): Yosys 0.52가 모듈 경계를 유지한 채 합성하고, ABC가 1.25 ns를 목표로 Nangate45 typical에 매핑(버퍼링 · 사이징 포함)한 뒤 팬아웃 버퍼 트리를 넣었다. 배선은 없다.
+칩 STA가 보는 넷리스트의 면적이다(tag `review-3`, `bash syn/sta_chip.sh`): Yosys 0.52가 모듈 경계를 유지한 채 합성하고, ABC가 1.25 ns를 목표로 Nangate45 typical에 매핑(버퍼링 · 사이징 포함)한 뒤 팬아웃 버퍼 트리를 넣었다. 배선은 없다.
 
 | 블록 | 면적 (µm²) | Cell | FF | 비중 | 구성 (µm²) |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -657,7 +657,7 @@ WRCK  ─┐  ┌──┐  ┌──      Shift · Capture: WRCK 상승 엣지
 | 기타 | 260 | 148 | 8 | 0.5% | top 184(CSR 버스 mux 포함) · training_fsm 52 · rst_sync ×2 23 |
 | **합계** | **53,763** | **27,997** | **4,846** | | |
 
-<sub>`syn/area_by_block.py`가 Yosys `stat`을 블록별로 묶는다. `0193c04`의 동일 구성(지연 목표와 버퍼 없이 합성)은 30,241 µm² · 2,741 FF였고, 그 뒤 PRBS 워드와 CSR 읽기 데이터 레지스터(FF 60개)를 더해 `8af801b`에서 32,184 µm² · 2,801 FF였고, `f018966`에서 MBIST와 그 CSR이 더해져 35,610 µm² · 3,095 FF, `6c29d60`에서 BIRA · repair · fuse가 더해져 39,225 µm² · 3,351 FF, `ffc073d`에서 ECC가 더해져 45,482 µm² · 3,919 FF, `796d969`에서 DFD가 더해져 51,911 µm² · 4,638 FF, `14fec6e`에서 1500 포트가 더해져 53,316 µm² · 4,808 FF였다. `3d596a4`에서 MBIST 읽기 차이 레지스터, 시작 거절 비트, RDQS 리셋 동기화기로 FF가 38개 늘어 53,651 µm²였다. `e61e90d`는 FF 동일, 첫 실패 기록 clear와 CSR 표시 논리, ABC 편차로 면적이 소폭 변동했다. 다른 블록의 소폭 면적 변동은 ABC 실행 간 편차다. 컨트롤러 RTL 변경 없이 면적이 0.6% 변동한 것도 ABC 매핑의 실행 간 편차다. 컨트롤러 저장소는 `mem_ctrl`만 flatten 합성해 18,912 µm²다. 본 칩은 블록별 분리를 위해 계층을 유지하므로, 계층 간 최적화가 빠진 만큼 면적이 크다.</sub>
+<sub>`syn/area_by_block.py`가 Yosys `stat`을 블록별로 묶는다. `mc-v4`의 동일 구성(지연 목표와 버퍼 없이 합성)은 30,241 µm² · 2,741 FF였고, 그 뒤 PRBS 워드와 CSR 읽기 데이터 레지스터(FF 60개)를 더해 `chip-sta`에서 32,184 µm² · 2,801 FF였고, `mbist`에서 MBIST와 그 CSR이 더해져 35,610 µm² · 3,095 FF, `repair`에서 BIRA · repair · fuse가 더해져 39,225 µm² · 3,351 FF, `ecc`에서 ECC가 더해져 45,482 µm² · 3,919 FF, `dfd`에서 DFD가 더해져 51,911 µm² · 4,638 FF, `test-port`에서 1500 포트가 더해져 53,316 µm² · 4,808 FF였다. `review-2`에서 MBIST 읽기 차이 레지스터, 시작 거절 비트, RDQS 리셋 동기화기로 FF가 38개 늘어 53,651 µm²였다. `review-3`는 FF 동일, 첫 실패 기록 clear와 CSR 표시 논리, ABC 편차로 면적이 소폭 변동했다. 다른 블록의 소폭 면적 변동은 ABC 실행 간 편차다. 컨트롤러 RTL 변경 없이 면적이 0.6% 변동한 것도 ABC 매핑의 실행 간 편차다. 컨트롤러 저장소는 `mem_ctrl`만 flatten 합성해 18,912 µm²다. 본 칩은 블록별 분리를 위해 계층을 유지하므로, 계층 간 최적화가 빠진 만큼 면적이 크다.</sub>
 
 | 제약 | 내용 |
 | --- | --- |
@@ -667,12 +667,12 @@ WRCK  ─┐  ┌──┐  ┌──      Shift · Capture: WRCK 상승 엣지
 | I/O delay | 컨트롤러 주기의 40%인 0.5 ns. 호스트 포트(`req_*`, `rsp_*`), CA 핀, `rx_dly_code` |
 | CDC 포인터 · 데이터 | 읽기 FIFO(`u_phy/u_mis/u_rx_fifo`): 소스 클럭 → 첫 싱크 플롭(`*_s1`)에 `set_max_delay 0.625`(false path 아님). 소스 셀 이름으로 묶지 않는 이유는 Gray 최상위 비트가 binary 최상위 비트와 같아 합성이 두 플롭을 하나로 합치기 때문이다. FIFO 데이터 → `clk`에 `set_max_delay 1.25` |
 | `rst_n` | `set_false_path`. v0.1 단순화이며, 실제 덱은 싱크러나이저의 recovery/removal을 따로 확인한다. RDQS 도메인은 자기 동기화기(`u_phy/u_mis/u_rst_rdqs`)에서 풀리고, 그 두 플롭으로 가는 assert 경로만 false path다. 풀린 리셋은 RDQS 기준 recovery · removal을 본다 |
-| 리셋 트리 | 동기화된 리셋이 플롭 약 4,650개의 리셋 핀으로 간다(`e61e90d`: FF 4,846개 중 리셋 없는 것은 읽기 FIFO 데이터 192개와 클럭 게이트 enable 1개). 배치 전에는 `set_ideal_network`로 두고 P&R에서 트리를 만든다. OpenSTA 3.1은 이 명령을 적용하지 않아, STA 흐름이 버퍼 트리를 넣는다 |
+| 리셋 트리 | 동기화된 리셋이 플롭 약 4,650개의 리셋 핀으로 간다(`review-3`: FF 4,846개 중 리셋 없는 것은 읽기 FIFO 데이터 192개와 클럭 게이트 enable 1개). 배치 전에는 `set_ideal_network`로 두고 P&R에서 트리를 만든다. OpenSTA 3.1은 이 명령을 적용하지 않아, STA 흐름이 버퍼 트리를 넣는다 |
 | 준정적 설정 | CTRL · REMAP 설정 → TX 워드 레지스터 데이터 핀은 `set_multicycle_path 2`(설정은 컨트롤러가 idle일 때만 바뀜) |
 | `pin_ck` | mission에서 `clk_phy`를 클럭 게이트(PHY 하강 엣지에서 enable)를 거쳐 내보냄. 출력 포트에 생성 클럭 `ck_out` |
 
-- **성능** (`ffc073d`): 핀의 명령 간격은 규칙의 최소값이고(T2), 열린 row 읽기는 요청 → 응답 10 클럭이다. 이전 in-order MC의 WR 16 + RD 16(162 클럭)이 81 클럭으로 줄었다. 남은 병목은 진행 중인 RD 4개 대 PHY 왕복 8 클럭이다.
-- **타이밍** (`e61e90d`): HSL 로직은 800 MHz · 1.6 GHz · RDQS를 모두 통과하고, 컨트롤러는 459 MHz에서 닫힌다([STA](#sta-세-클럭과-cdc)).
+- **성능** (`ecc`): 핀의 명령 간격은 규칙의 최소값이고(T2), 열린 row 읽기는 요청 → 응답 10 클럭이다. 이전 in-order MC의 WR 16 + RD 16(162 클럭)이 81 클럭으로 줄었다. 남은 병목은 진행 중인 RD 4개 대 PHY 왕복 8 클럭이다.
+- **타이밍** (`review-3`): HSL 로직은 800 MHz · 1.6 GHz · RDQS를 모두 통과하고, 컨트롤러는 459 MHz에서 닫힌다([STA](#sta-세-클럭과-cdc)).
 - **전력** (mW 미측정): DBI-DC는 DQ 8핀 중 high를 4개 이하로, DBI-AC는 UI당 DQ 전이를 4개 이하로 둔다([비교](#dbi-ac-off--dc--ac-비교)). CKE는 RESET에서만 0이고, 쓰기 beat가 없으면 TX beat는 0이다.
 - **PD 가이드**: deskew 4 tap = 8 UI까지 레인 skew 허용, SRAM 매크로 없음(읽기 FIFO는 깊이 4 플롭이고, 컨트롤러의 큐와 응답 버퍼도 플롭으로 FF 2,004개), PHY 핀 로직은 Bump 측, CSR과 FSM은 내측. 상세 내용은 [`docs/05_pd_guide.md`](docs/05_pd_guide.md) 참조.
 
@@ -680,14 +680,14 @@ WRCK  ─┐  ┌──┐  ┌──      Shift · Capture: WRCK 상승 엣지
 
 `bash syn/sta_chip.sh`가 RTL을 Nangate45 넷리스트로 합성하고 저장소의 SDC로 OpenSTA 3.1을 수행한다. 클럭은 Ideal Clock(클럭 트리 없음), 배선 미반영(Pre-layout)이다. Critical Path 탐색 목적이며 Sign-off가 아니다.
 
-| 클럭 · 검사 (commit `e61e90d`) | 결과 |
+| 클럭 · 검사 (tag `review-3`) | 결과 |
 | --- | --- |
 | `clk_phy` 1.6 GHz (0.625 ns) | slack +0.044 ns. 최악은 ECC 인코더(원시 워드 레지스터 → TX 기어, 반 주기). ECC 전에는 CSR `phy_en` → 클럭 게이트 enable 플롭이 +0.160 ns로 최악이었다 |
 | `rdqs` (0.625 ns) | slack +0.106 ns. 입력 지연 0.25 ns를 뺀 `pin_rx_dv` → 버스트 레지스터 |
 | 읽기 FIFO 크로싱 (`set_max_delay`) | Gray 포인터 세 비트 모두 최대 0.112 ns / 0.625 ns(최상위 비트), FIFO 데이터 → `clk` 0.402 ns / 1.25 ns |
-| `clk` 800 MHz (1.25 ns), HSL 로직 | 모두 통과. 컨트롤러의 쓰기 데이터 → DBI-AC → 레인 shift → TX 워드는 +0.130 ns(`8af801b`) |
-| `clk` 800 MHz, 컨트롤러 | −0.930 ns, 최소 주기 2.18 ns(459 MHz). 실패 끝점 1,971개, 모두 컨트롤러 안이거나 호스트 입력 → 컨트롤러다. `8af801b`에서는 −0.892 ns · 2.14 ns(467 MHz), `f018966`에서는 −0.909 ns · 2.16 ns, `6c29d60`에서는 −0.938 ns · 2.19 ns, `14fec6e`에서는 −0.930 ns(459 MHz), `3d596a4`에서는 −0.933 ns(458 MHz)였다. 컨트롤러 RTL은 같아 ABC 실행 간 차이다 |
-| hold · removal | 최악 −0.048 ns: RDQS 도메인 리셋 핀 85개의 removal(`u_rst_rdqs`의 해제가 RDQS 엣지 0.18 ns 후 도달, removal 요구 0.23 ns). `rst_sync_n`측 리셋 핀 334개(CSR 164 · 1500 포트 170)는 최악 −0.017 ns(`8af801b`에서는 −0.038 ns). 둘 다 Ideal Clock에서 리셋 해제가 약간 일찍 도달하는 경우라 CTS 후 hold 수정 대상이다. 해당 RDQS 리셋의 recovery는 +0.499 ns |
+| `clk` 800 MHz (1.25 ns), HSL 로직 | 모두 통과. 컨트롤러의 쓰기 데이터 → DBI-AC → 레인 shift → TX 워드는 +0.130 ns(`chip-sta`) |
+| `clk` 800 MHz, 컨트롤러 | −0.930 ns, 최소 주기 2.18 ns(459 MHz). 실패 끝점 1,971개, 모두 컨트롤러 안이거나 호스트 입력 → 컨트롤러다. `chip-sta`에서는 −0.892 ns · 2.14 ns(467 MHz), `mbist`에서는 −0.909 ns · 2.16 ns, `repair`에서는 −0.938 ns · 2.19 ns, `test-port`에서는 −0.930 ns(459 MHz), `review-2`에서는 −0.933 ns(458 MHz)였다. 컨트롤러 RTL은 같아 ABC 실행 간 차이다 |
+| hold · removal | 최악 −0.048 ns: RDQS 도메인 리셋 핀 85개의 removal(`u_rst_rdqs`의 해제가 RDQS 엣지 0.18 ns 후 도달, removal 요구 0.23 ns). `rst_sync_n`측 리셋 핀 334개(CSR 164 · 1500 포트 170)는 최악 −0.017 ns(`chip-sta`에서는 −0.038 ns). 둘 다 Ideal Clock에서 리셋 해제가 약간 일찍 도달하는 경우라 CTS 후 hold 수정 대상이다. 해당 RDQS 리셋의 recovery는 +0.499 ns |
 
 수치 신뢰성 확보를 위한 Flow 선행 수정 사항:
 
@@ -696,7 +696,7 @@ WRCK  ─┐  ┌──┐  ┌──      Shift · Capture: WRCK 상승 엣지
 | 플롭 44개 unclocked, 1.6 GHz 도메인 전체가 분석에서 누락 | PLL 위치(`hsl_phy_clk`)가 합성 시 empty shell이라, 생성 클럭 `clk_phy`가 마스터 클럭에서 연결되는 경로가 없다 | PLL 타이밍 스텁(`syn/lib/hsl_phy_clk_stub.lib`, `clk_ctrl` → `clk_phy` arc 1개)으로 PLL `.lib`처럼 경로를 제공한다 |
 | 읽기 FIFO `set_max_delay`가 셀에 적용되지 않음(경고만 출력) | 합성 플롭 이름이 `_1234_` 형태라 SDC의 `wgray*` 패턴과 불일치 | 플롭에 레지스터 이름 부여(`wgray[0]_reg`, 상용 넷리스트와 동일 형태) |
 | 리셋 recovery −27.7 ns | 게이트 하나가 리셋 핀 약 2,700개를 구동해 지연을 셀 표 바깥에서 외삽(22.7 ns) | `syn/fanout_buffer.py`: P&R repair처럼 부하 16개마다 버퍼, 리셋 입력은 블록마다 버퍼 하나 |
-| Gray 포인터 최상위 비트의 크로싱이 `set_max_delay` 밖 | Gray 최상위 비트는 binary 최상위 비트와 같아 합성이 두 플롭을 하나(`wbin[2]` · `rbin[2]`)로 합쳤고, `wgray*` · `rgray*` 패턴은 두 비트만 잡았다(재검토에서 찾음, 14fec6e부터) | 소스 셀 대신 소스 클럭 → 싱크 플롭으로 제약 (`e61e90d`) |
+| Gray 포인터 최상위 비트의 크로싱이 `set_max_delay` 밖 | Gray 최상위 비트는 binary 최상위 비트와 같아 합성이 두 플롭을 하나(`wbin[2]` · `rbin[2]`)로 합쳤고, `wgray*` · `rgray*` 패턴은 두 비트만 잡았다(재검토에서 찾음, test-port부터) | 소스 셀 대신 소스 클럭 → 싱크 플롭으로 제약 (`review-3`) |
 
 STA가 짚어 RTL을 고친 HSL 경로(모두 800 MHz에서 통과로 바뀜):
 
@@ -706,16 +706,16 @@ STA가 짚어 RTL을 고친 HSL 경로(모두 800 MHz에서 통과로 바뀜):
 | `cfg_addr` → CSR 읽기 mux → `cfg_rdata` (입출력 지연 각 0.5 ns) | −0.174 | 읽기 데이터 레지스터, 읽기 1클럭 |
 | 리셋 해제(`clk`) → 클럭 게이트 enable 플롭(`clk_phy` 하강 엣지) | −0.049 | enable 플롭의 리셋을 뺌. ICG 래치처럼 리셋이 없고 입력 `phy_en`이 리셋된다 |
 | CTRL · REMAP 설정 → DBI-AC → TX 워드 | −0.011 | 설정은 idle일 때만 바뀌므로 2클럭 multicycle(데이터 핀만) |
-| MBIST 상태 → 조합 주소(shift · 덧셈 · XOR 맵) → 컨트롤러 주소 비교 → `req_ready` | −0.749 | 연산마다 요청을 한 클럭 먼저 계산해 플롭에서 냄(`f018966`) |
-| BIRA 항목 → row · col 개수(직렬 증가 16단) → must-repair 결정 → 상태 저장 | −0.318 | 일치 벡터 + 균형 popcount, 개수를 레지스터로 받은 뒤 결정(`6c29d60`) |
-| `fz_rdata`(입력 지연 0.5 ns) → SECDED 디코더 → repair 표 | −0.256 | fuse 읽기 데이터를 먼저 레지스터로(`6c29d60`) |
-| 컨트롤러 쓰기 데이터 → ECC 인코더 → TX 워드 | −1.029 (전 −0.723) | 원시 워드를 레지스터로 받고 반 클럭 안에 인코딩, 주입 비트는 TX 워드 뒤에서(`ffc073d`) |
-| 읽기 FIFO → unshift · DBI → ECC 디코더 → `rddata` | −0.403 | 디코더 앞 레지스터 단(`ffc073d`) |
-| self-test 인덱스 → 비트 뒤집기 → 디코더 → 판정 → 실패 카운터 | −1.125 | 세 단계 파이프라인, codeword는 읽기 반환 레지스터로(`ffc073d`) |
-| 컨트롤러 `ccmd` → 루프백 판정 → 읽기 FIFO pop · RD 추적 push | −0.810 | RD 추적은 CA 레지스터에서, 루프백은 레지스터한 명령으로(`ffc073d`). 이 경로의 실패 끝점 58 → 21 |
-| 컨트롤러 응답 FIFO → MBIST 비교(32 bit XOR · OR) → 로그 중복 검사 → 로그 항목 | −0.099 | 차이를 레지스터로 받고 다음 클럭에 기록(`3d596a4`, 실행 클럭 수 그대로). 끝점 88개 |
+| MBIST 상태 → 조합 주소(shift · 덧셈 · XOR 맵) → 컨트롤러 주소 비교 → `req_ready` | −0.749 | 연산마다 요청을 한 클럭 먼저 계산해 플롭에서 냄(`mbist`) |
+| BIRA 항목 → row · col 개수(직렬 증가 16단) → must-repair 결정 → 상태 저장 | −0.318 | 일치 벡터 + 균형 popcount, 개수를 레지스터로 받은 뒤 결정(`repair`) |
+| `fz_rdata`(입력 지연 0.5 ns) → SECDED 디코더 → repair 표 | −0.256 | fuse 읽기 데이터를 먼저 레지스터로(`repair`) |
+| 컨트롤러 쓰기 데이터 → ECC 인코더 → TX 워드 | −1.029 (전 −0.723) | 원시 워드를 레지스터로 받고 반 클럭 안에 인코딩, 주입 비트는 TX 워드 뒤에서(`ecc`) |
+| 읽기 FIFO → unshift · DBI → ECC 디코더 → `rddata` | −0.403 | 디코더 앞 레지스터 단(`ecc`) |
+| self-test 인덱스 → 비트 뒤집기 → 디코더 → 판정 → 실패 카운터 | −1.125 | 세 단계 파이프라인, codeword는 읽기 반환 레지스터로(`ecc`) |
+| 컨트롤러 `ccmd` → 루프백 판정 → 읽기 FIFO pop · RD 추적 push | −0.810 | RD 추적은 CA 레지스터에서, 루프백은 레지스터한 명령으로(`ecc`). 이 경로의 실패 끝점 58 → 21 |
+| 컨트롤러 응답 FIFO → MBIST 비교(32 bit XOR · OR) → 로그 중복 검사 → 로그 항목 | −0.099 | 차이를 레지스터로 받고 다음 클럭에 기록(`review-2`, 실행 클럭 수 그대로). 끝점 88개 |
 
-컨트롤러 800 MHz timing 미달 원인: Critical Path는 큐 엔트리의 bank → 스케줄러의 row hit · 후보 계산 → refresh 차단 mux → FR-FCFS 선택 → ACT 결정 → 뱅크 타이머 갱신으로, 한 클럭 내 명령 선택과 전 타이머 갱신을 수행하는 루프다(약 35단, 2.1 ns). 호스트 입력도 컨트롤러의 `req_ready`가 요청 주소에 조합으로 연결되어(쓰기 큐 forwarding, 읽기 큐 충돌 검사) 입력 → `req_ready`가 feedthrough다(−0.521 ns, `8af801b`에서 −0.483). 동일 조합 경로가 `req_ready`를 받는 테스트 엔진의 상태 플롭까지 연결된다(끝점 19개, −0.271 ns, `14fec6e`에서는 −0.319).
+컨트롤러 800 MHz timing 미달 원인: Critical Path는 큐 엔트리의 bank → 스케줄러의 row hit · 후보 계산 → refresh 차단 mux → FR-FCFS 선택 → ACT 결정 → 뱅크 타이머 갱신으로, 한 클럭 내 명령 선택과 전 타이머 갱신을 수행하는 루프다(약 35단, 2.1 ns). 호스트 입력도 컨트롤러의 `req_ready`가 요청 주소에 조합으로 연결되어(쓰기 큐 forwarding, 읽기 큐 충돌 검사) 입력 → `req_ready`가 feedthrough다(−0.521 ns, `chip-sta`에서 −0.483). 동일 조합 경로가 `req_ready`를 받는 테스트 엔진의 상태 플롭까지 연결된다(끝점 19개, −0.271 ns, `test-port`에서는 −0.319).
 
 동일 컨트롤러 RTL이 컨트롤러 저장소의 `make ppa`에서는 최소 주기 2.874 ns(reg2reg 2.831 + setup 0.043, 348 MHz)다. 두 Flow의 차이: 원 저장소는 `mem_ctrl`만 flatten해 ABC에 타이밍 목표 없이 매핑하고 팬아웃 버퍼를 삽입하지 않는다. 본 칩은 칩 전체를 계층 유지 상태로 `abc -D 1250 -constr`(목표 1.25 ns, 입력 BUF_X1 · 부하 2 fF)로 매핑하고, 팬아웃 버퍼 트리(부하 16개마다)를 삽입한다. 둘 다 Pre-layout Nangate45 typical 값이며, 차이 요인별 기여도는 분리 측정하지 않았다.
 
@@ -737,29 +737,29 @@ STA가 짚어 RTL을 고친 HSL 경로(모두 800 MHz에서 통과로 바뀜):
 | E11 | 고장이 통과하거나 정상처럼 보임 | seed 0끼리 비교, 16 bit wrap-around | seed 0 무시, 카운터 포화 |
 | E12 | PHY 주기 1248 ps | 반주기를 정수 312 ps로 둠 | `#312.5ps`, 문서 · 패키지 · TB · SDC 대조표 |
 | E12 | I/O delay 4.0 ns | 예전 10 ns 클럭의 40%가 남음 | 800 MHz 주기의 40%인 0.5 ns |
-| A | `#312.5ps`가 313 ps로 반올림 | `timescale 1ns/1ps` | 정밀도 100 fs (`edb139a`) |
-| B | 리셋 해제가 한 사이클 빨라짐 | TB가 posedge 직후 리셋을 풀어 첫 싱크 플롭과 레이스 | negedge에서 해제 (`edb139a`) |
+| A | `#312.5ps`가 313 ps로 반올림 | `timescale 1ns/1ps` | 정밀도 100 fs (`review-1`) |
+| B | 리셋 해제가 한 사이클 빨라짐 | TB가 posedge 직후 리셋을 풀어 첫 싱크 플롭과 레이스 | negedge에서 해제 (`review-1`) |
 | C | 합성 후 SDC 대상 셀이 사라짐 | 칩 안 `clk_phy` 경로의 입력이 tie-off | mission 경로가 TX 기어와 읽기 FIFO를 칩에서 써서 해소. SDC를 `u_phy/u_mis/u_rx_fifo`와 RDQS 기준으로 갱신. deskew만 블록 테스트로 남음 |
-| D | 큐 Hang (head 정체) | REF나 예약 opcode가 head에 오면 `head_ok` = 0 | 컨트롤러 교체로 해소(`0193c04`). 요청 포트에는 opcode가 없고, refresh는 컨트롤러가 자체 발행한다 |
-| E | 리셋 없는 플롭 200개 | 큐 데이터 배열이 리셋 분기 밖 | 데이터 배열을 별도 `always_ff`로 분리하고 DFT 규칙에 명시 (`edb139a`) |
-| 리뷰 | CDC 포인터 glitch 위험, 제약이 크로싱 경로를 벗어남 | binary 플롭의 XOR(조합 Gray)이 싱크로나이저로 직접 입력. SDC는 동일 클럭 내 `*_s1` → `*_s2`에 적용되어 있었음 | Gray 포인터를 소스 클럭 플롭으로 구성하고, `set_max_delay`를 소스 Gray 플롭 → `*_s1`로 이동 (`d1f8e2b`) |
-| 리뷰 | 루프백 RD가 TX 버스트를 반환하지 않음 (요구 5 미충족) | RD 응답이 해당 시점의 TX 페이로드(큐 head의 wdata나 0)를 그대로 반환 | 마지막 루프백 WR 버스트를 `lb_hold`에 보관해 RD로 반환, T8에 WR → RD 추가 (`d1f8e2b`) |
-| 리뷰 | ModelSim-Altera 10.1d 컴파일 실패 | 폭이 파라미터인 캐스트 `BANK_W'(gi)`를 파싱하지 못함 | 타입이 있는 localparam으로 교체 (`d1f8e2b`) |
-| 통합 | 이식한 컨트롤러가 ModelSim 10.1d에서 컴파일 실패 | 파라미터 폭 캐스트 21곳 | 컨트롤러 저장소에서 수정 · 회귀 재수행 후(`44a0bb3`) 파일 반영 |
-| 통합 | 레인 BIST가 링크를 검사하지 못할 수 있음 | 새 컨트롤러는 쓰기 큐에 남은 주소의 읽기를 큐에서 답해 핀을 거치지 않음 | 컨트롤러에 `q_empty` 출력을 넣고, BIST가 쓰기 16개를 보낸 뒤 큐가 빌 때까지 기다렸다가 읽음 (`0193c04`) |
-| STA | 1.6 GHz 도메인 전체가 분석에서 누락(플롭 44개 unclocked) | PLL empty shell로 생성 클럭이 마스터에서 연결되지 않음 | PLL 타이밍 스텁 (`8af801b`) |
-| STA | CDC `set_max_delay`가 경로에 적용되지 않음(경고만) | 합성 플롭 이름이 SDC 패턴과 불일치 | 플롭에 레지스터 이름 부여 (`8af801b`). 실제 Flow에서 동일 문제가 발생하면 CDC 경로가 제약에서 누락될 수 있다 |
-| STA | MBIST를 넣자 DFT에서 컨트롤러로 가는 실패 경로 1,752개(최악 −0.749 ns) | MBIST 주소를 조합으로 만들어 컨트롤러 입력 논리 앞에 0.78 ns가 붙음 | 요청을 플롭에서 냄 (`f018966`). 면적 표에서는 블록 분류 목록에 `hsl_mbist`가 없어 DFT FF가 그대로 보였고, 넷리스트를 열어 확인한 뒤 `area_by_block.py`를 고침 |
-| 측정 | greedy BIRA가 수리 가능 맵을 해결하지 못함(2 + 2 spare, 5워드에서 63.1% 대 73.2%) | must-repair 후의 greedy 선택은 앞 워드의 선택이 이후 할당을 제한할 수 있음 | spare 순서 탐색으로 교체, 해가 존재하면 반드시 탐색. Python 참조에서 exhaustive와 동등함을 assert, T14 E가 greedy 미해결 맵을 확인 (`6c29d60`) |
-| 리뷰 | DFD trace가 카운터를 지울 때 trigger됨 | 이벤트를 "카운터가 바뀜"으로 봐서 ECC · ERRCNT clear와 MBIST 재시작(0으로 감)도 이벤트 | 0이 아닌 새 값으로 바뀔 때만 이벤트. T16이 trigger 원천 4개와 clear 3개를 확인(옛 RTL은 3건 FAIL) (`3d596a4`) |
-| 리뷰 | RDQS 도메인 플롭의 리셋 해제가 RDQS와 비동기 | 캡처 플롭과 FIFO 쓰기측이 컨트롤러 클럭 동기 리셋으로 해제됨 | RDQS 2-FF 동기화기(`u_rst_rdqs`), FIFO 쓰기 · 읽기 리셋 분리, 동기화기 입력만 false path. T12가 PHY off 동안 리셋 유지를 확인 (`3d596a4`) |
-| 리뷰 | 요청 포트 close 상태에서 시작한 레인 BIST · MBIST · 읽기 레벨링이 busy 고착 | 엔진의 `req_ready` 무한 대기 | start 시 포트 확인, close면 즉시 done · refused(CSR 비트), BIRA는 수리 불가 판정. T13 확인(이전 레인 BIST는 FAIL) (`3d596a4`) |
-| 리뷰 | 다른 엔진 뒤에서 기다리는 start 동안 지난 실행의 done · pass가 보임 | 대기(`lb_hold` · `mb_hold`)가 CSR에 보이지 않고 done은 start가 실제로 들어갈 때만 지워짐 | 기다리는 동안 busy · 대기 비트로 읽고 done · pass는 0. T13이 두 순서에서 확인 (`e61e90d`) |
-| 리뷰 | Gray 포인터 MSB 크로싱의 CDC 제약 누락 | 합성이 Gray와 binary MSB 플롭을 병합해 소스 셀 패턴에서 누락 | 소스 클럭 → 싱크 플롭 제약 (`e61e90d`) |
-| 리뷰 | 통과한 MBIST 뒤에도 지난 실패의 첫 주소 · 비트가 남음. 거절된 읽기 레벨링이 eye 값만 지움 | start가 첫 실패 기록을 지우지 않음. 거절에도 구간 기록을 지움 | start가 첫 실패 기록을 지움, 거절이면 학습 결과를 그대로 둠. T13 (`e61e90d`) |
-| 리뷰 | MBIST 중 읽기 레벨링 시작 시 Hang 가능 | 초기 구현은 다른 엔진 busy 시 start를 폐기했고, 읽기 레벨링은 자신이 발행한 레인 BIST의 busy를 대기. 동일 클럭에 두 start가 오면 동시 실행 가능성도 있었음 | start 보류 후 포트가 비면 실행, 레인 BIST 우선. T13이 두 순서를 모두 확인 (`f018966`) |
-| 리뷰 | 회귀의 채널 모델 오류 검사가 T12 시점까지만 수행 | T13–T17 추가 시 검사 위치를 회귀 종료 시점으로 이동하지 않음 | 회귀 종료 시 `[CH]` 검사. PHY off 재현 TB가 `[ALL] FAIL`로 종료됨을 확인 (`5a24f07`) |
-| 리뷰 | PHY off → 즉시 on 시 열린 뱅크에 ACT(채널 모델 프로토콜 오류) | 컨트롤러가 idle이어도 refresh는 PRE · REFpb를 발행하고, PHY off 동안 해당 명령이 핀에 출력되지 않음 | 규칙을 "재활성 전 soft reset"으로 정정(RTL 주석 · 문서). 실제 칩에서는 self-refresh 필요 (`5a24f07`) |
+| D | 큐 Hang (head 정체) | REF나 예약 opcode가 head에 오면 `head_ok` = 0 | 컨트롤러 교체로 해소(`mc-v4`). 요청 포트에는 opcode가 없고, refresh는 컨트롤러가 자체 발행한다 |
+| E | 리셋 없는 플롭 200개 | 큐 데이터 배열이 리셋 분기 밖 | 데이터 배열을 별도 `always_ff`로 분리하고 DFT 규칙에 명시 (`review-1`) |
+| 리뷰 | CDC 포인터 glitch 위험, 제약이 크로싱 경로를 벗어남 | binary 플롭의 XOR(조합 Gray)이 싱크로나이저로 직접 입력. SDC는 동일 클럭 내 `*_s1` → `*_s2`에 적용되어 있었음 | Gray 포인터를 소스 클럭 플롭으로 구성하고, `set_max_delay`를 소스 Gray 플롭 → `*_s1`로 이동 (`cdc-fix`) |
+| 리뷰 | 루프백 RD가 TX 버스트를 반환하지 않음 (요구 5 미충족) | RD 응답이 해당 시점의 TX 페이로드(큐 head의 wdata나 0)를 그대로 반환 | 마지막 루프백 WR 버스트를 `lb_hold`에 보관해 RD로 반환, T8에 WR → RD 추가 (`cdc-fix`) |
+| 리뷰 | ModelSim-Altera 10.1d 컴파일 실패 | 폭이 파라미터인 캐스트 `BANK_W'(gi)`를 파싱하지 못함 | 타입이 있는 localparam으로 교체 (`cdc-fix`) |
+| 통합 | 이식한 컨트롤러가 ModelSim 10.1d에서 컴파일 실패 | 파라미터 폭 캐스트 21곳 | 컨트롤러 저장소에서 수정 · 회귀 재수행 후(`modelsim`) 파일 반영 |
+| 통합 | 레인 BIST가 링크를 검사하지 못할 수 있음 | 새 컨트롤러는 쓰기 큐에 남은 주소의 읽기를 큐에서 답해 핀을 거치지 않음 | 컨트롤러에 `q_empty` 출력을 넣고, BIST가 쓰기 16개를 보낸 뒤 큐가 빌 때까지 기다렸다가 읽음 (`mc-v4`) |
+| STA | 1.6 GHz 도메인 전체가 분석에서 누락(플롭 44개 unclocked) | PLL empty shell로 생성 클럭이 마스터에서 연결되지 않음 | PLL 타이밍 스텁 (`chip-sta`) |
+| STA | CDC `set_max_delay`가 경로에 적용되지 않음(경고만) | 합성 플롭 이름이 SDC 패턴과 불일치 | 플롭에 레지스터 이름 부여 (`chip-sta`). 실제 Flow에서 동일 문제가 발생하면 CDC 경로가 제약에서 누락될 수 있다 |
+| STA | MBIST를 넣자 DFT에서 컨트롤러로 가는 실패 경로 1,752개(최악 −0.749 ns) | MBIST 주소를 조합으로 만들어 컨트롤러 입력 논리 앞에 0.78 ns가 붙음 | 요청을 플롭에서 냄 (`mbist`). 면적 표에서는 블록 분류 목록에 `hsl_mbist`가 없어 DFT FF가 그대로 보였고, 넷리스트를 열어 확인한 뒤 `area_by_block.py`를 고침 |
+| 측정 | greedy BIRA가 수리 가능 맵을 해결하지 못함(2 + 2 spare, 5워드에서 63.1% 대 73.2%) | must-repair 후의 greedy 선택은 앞 워드의 선택이 이후 할당을 제한할 수 있음 | spare 순서 탐색으로 교체, 해가 존재하면 반드시 탐색. Python 참조에서 exhaustive와 동등함을 assert, T14 E가 greedy 미해결 맵을 확인 (`repair`) |
+| 리뷰 | DFD trace가 카운터를 지울 때 trigger됨 | 이벤트를 "카운터가 바뀜"으로 봐서 ECC · ERRCNT clear와 MBIST 재시작(0으로 감)도 이벤트 | 0이 아닌 새 값으로 바뀔 때만 이벤트. T16이 trigger 원천 4개와 clear 3개를 확인(옛 RTL은 3건 FAIL) (`review-2`) |
+| 리뷰 | RDQS 도메인 플롭의 리셋 해제가 RDQS와 비동기 | 캡처 플롭과 FIFO 쓰기측이 컨트롤러 클럭 동기 리셋으로 해제됨 | RDQS 2-FF 동기화기(`u_rst_rdqs`), FIFO 쓰기 · 읽기 리셋 분리, 동기화기 입력만 false path. T12가 PHY off 동안 리셋 유지를 확인 (`review-2`) |
+| 리뷰 | 요청 포트 close 상태에서 시작한 레인 BIST · MBIST · 읽기 레벨링이 busy 고착 | 엔진의 `req_ready` 무한 대기 | start 시 포트 확인, close면 즉시 done · refused(CSR 비트), BIRA는 수리 불가 판정. T13 확인(이전 레인 BIST는 FAIL) (`review-2`) |
+| 리뷰 | 다른 엔진 뒤에서 기다리는 start 동안 지난 실행의 done · pass가 보임 | 대기(`lb_hold` · `mb_hold`)가 CSR에 보이지 않고 done은 start가 실제로 들어갈 때만 지워짐 | 기다리는 동안 busy · 대기 비트로 읽고 done · pass는 0. T13이 두 순서에서 확인 (`review-3`) |
+| 리뷰 | Gray 포인터 MSB 크로싱의 CDC 제약 누락 | 합성이 Gray와 binary MSB 플롭을 병합해 소스 셀 패턴에서 누락 | 소스 클럭 → 싱크 플롭 제약 (`review-3`) |
+| 리뷰 | 통과한 MBIST 뒤에도 지난 실패의 첫 주소 · 비트가 남음. 거절된 읽기 레벨링이 eye 값만 지움 | start가 첫 실패 기록을 지우지 않음. 거절에도 구간 기록을 지움 | start가 첫 실패 기록을 지움, 거절이면 학습 결과를 그대로 둠. T13 (`review-3`) |
+| 리뷰 | MBIST 중 읽기 레벨링 시작 시 Hang 가능 | 초기 구현은 다른 엔진 busy 시 start를 폐기했고, 읽기 레벨링은 자신이 발행한 레인 BIST의 busy를 대기. 동일 클럭에 두 start가 오면 동시 실행 가능성도 있었음 | start 보류 후 포트가 비면 실행, 레인 BIST 우선. T13이 두 순서를 모두 확인 (`mbist`) |
+| 리뷰 | 회귀의 채널 모델 오류 검사가 T12 시점까지만 수행 | T13–T17 추가 시 검사 위치를 회귀 종료 시점으로 이동하지 않음 | 회귀 종료 시 `[CH]` 검사. PHY off 재현 TB가 `[ALL] FAIL`로 종료됨을 확인 (`review-4`) |
+| 리뷰 | PHY off → 즉시 on 시 열린 뱅크에 ACT(채널 모델 프로토콜 오류) | 컨트롤러가 idle이어도 refresh는 PRE · REFpb를 발행하고, PHY off 동안 해당 명령이 핀에 출력되지 않음 | 규칙을 "재활성 전 soft reset"으로 정정(RTL 주석 · 문서). 실제 칩에서는 self-refresh 필요 (`review-4`) |
 
 ## 실행 방법
 
@@ -801,7 +801,7 @@ rtl/
   include/       hsl_pkg: 파라미터, 핀 · CA 배치, CSR 맵, host_addr (컨트롤러의 XOR 주소 맵)
   top/           hsl_base_die_lite, hsl_rst_sync
   ctrl/          hsl_csr, hsl_training_fsm
-  mc/            dram_pkg, mem_ctrl, mc_* (Mini_DRAM_Controller v4, 원 저장소와 동일 파일: 로직 44a0bb3, 주석 406c18d)
+  mc/            dram_pkg, mem_ctrl, mc_* (Mini_DRAM_Controller v4, 원 저장소와 동일 파일: 로직 modelsim, 주석 names)
   phy/           hsl_phy_top, phy_mis, tx_gear, dbi, lane_shift, ecc, rd_train, deskew, cdc_fifo, phy_clk
   dft/           hsl_dft_top, prbs, loopback, err_cnt, lane_bist, mbist, bira, repair,
                  secded_enc · secded_dec, dfd, w1500
@@ -812,7 +812,7 @@ syn/             filelist.f, constraints/hsl_base_die_lite.sdc, ppa_block.sh (�
                  sta_chip.sh · sta_chip.tcl (칩 STA), fanout_buffer.py, area_by_block.py,
                  lib/hsl_phy_clk_stub.lib (PLL 타이밍 스텁)
 docs/            스펙부터 PD 가이드까지 설계 문서, 실습 기록, images/
-portfolio-deck/  포트폴리오 PDF, PPTX (29쪽, e61e90d 측정)
+portfolio-deck/  포트폴리오 PDF, PPTX (29쪽, review-3 측정)
 ```
 
 ## 문서
@@ -836,9 +836,9 @@ portfolio-deck/  포트폴리오 PDF, PPTX (29쪽, e61e90d 측정)
 
 알려진 한계:
 
-- 컨트롤러는 RD in-flight를 4개로 제한하는데, 본 PHY에서는 RD 1개가 슬롯을 장시간 점유해(발행 클럭부터 data_valid까지 8클럭, ECC 단계 전에는 7) 연속 읽기 대역폭이 50% 미만으로 제한된다(읽기 32개 97 클럭, `ffc073d`)
-- 컨트롤러는 Nangate45에서 459 MHz(2.18 ns, `e61e90d`)로 800 MHz 컨트롤러 클럭 timing을 충족하지 못한다. 한 클럭 내 명령 선택 · 타이머 갱신 루프가 원인이며, DFI 1 : 2 주파수 비율이 개선 방향이다([STA](#sta-세-클럭과-cdc)). 호스트 입력 → `req_ready`도 컨트롤러 내부에서 조합 경로로 연결된다
-- STA는 Ideal Clock, Pre-layout, typical 단일 코너다. hold는 CTS 후 재검토가 필요하고(`e61e90d`의 removal 최악 −0.048 ns, RDQS 도메인 리셋 핀), 리셋 트리는 스크립트가 삽입한 버퍼 트리로 대체했다
+- 컨트롤러는 RD in-flight를 4개로 제한하는데, 본 PHY에서는 RD 1개가 슬롯을 장시간 점유해(발행 클럭부터 data_valid까지 8클럭, ECC 단계 전에는 7) 연속 읽기 대역폭이 50% 미만으로 제한된다(읽기 32개 97 클럭, `ecc`)
+- 컨트롤러는 Nangate45에서 459 MHz(2.18 ns, `review-3`)로 800 MHz 컨트롤러 클럭 timing을 충족하지 못한다. 한 클럭 내 명령 선택 · 타이머 갱신 루프가 원인이며, DFI 1 : 2 주파수 비율이 개선 방향이다([STA](#sta-세-클럭과-cdc)). 호스트 입력 → `req_ready`도 컨트롤러 내부에서 조합 경로로 연결된다
+- STA는 Ideal Clock, Pre-layout, typical 단일 코너다. hold는 CTS 후 재검토가 필요하고(`review-3`의 removal 최악 −0.048 ns, RDQS 도메인 리셋 핀), 리셋 트리는 스크립트가 삽입한 버퍼 트리로 대체했다
 - PHY 읽기 경로에 고정 지연 계약(DFI `tphy_rdlat`)이 없다. 컨트롤러가 `rddata_valid`로 순서만 맞춘다
 - PHY(`phy_en`)는 진행 중 RD가 없을 때 off하고(off 시 응답 수신 불가), 재활성 전에 soft reset을 수행한다. 컨트롤러가 idle이어도 refresh는 계속 PRE · REFpb를 발행하는데, PHY off 동안 해당 명령이 핀에 출력되지 않아 컨트롤러와 DRAM의 뱅크 상태가 불일치하고 DRAM은 refresh를 수행하지 못한다(row open 상태로 300클럭 off 후 on하면 열린 뱅크에 ACT). soft reset은 양측을 모든 뱅크 close 상태로 재시작시킨다(채널 모델은 CKE low에서 뱅크를 close). 실제 칩에서는 PHY 정지 전 DRAM을 self-refresh로 전환해야 하며, 본 모델에는 self-refresh가 없다
 - 루프백은 컨트롤러 idle 시에만 변경해야 한다. 루프백 RD는 핀에 CA를 출력하지 않으므로 auto-precharge(close page)와 함께 사용하면 DRAM측 뱅크 상태가 불일치한다. 기본값인 open page에서만 사용한다
@@ -848,7 +848,7 @@ portfolio-deck/  포트폴리오 PDF, PPTX (29쪽, e61e90d 측정)
 - 레인 BIST는 DQ 8레인만 진단한다. DBI 핀 고장은 DBI를 끈 상태에서 양방향 반전이 상쇄돼 데이터에 드러나지 않는다(경계 스캔 방식의 핀 테스트가 필요하다. 1500 포트에는 아직 WBR이 없다)
 - 레인 BIST와 MBIST는 컨트롤러를 경유하므로 호스트 idle · 응답 수신 완료 상태에서 시작해야 한다. 칩은 엔진 동작 중 호스트 포트를 차단할 뿐 해당 조건을 검사하지 않는다. 요청 포트 close 상태에서 시작하면 엔진이 즉시 거절하지만, 동작 중 포트가 close되면(PHY off) 엔진이 응답 대기 상태로 남아 soft reset으로 복구해야 한다
 - MBIST는 solid background와 비트 단위 고장만 대상으로 한다. 한 워드 안 비트 사이의 coupling(intra-word), 이웃 셀 패턴 고장, 데이터 보존(retention)은 checkerboard · 보존 대기 같은 배경과 요소가 추가로 필요하다. 영역은 bank 1개, 최대 16 × 16 워드다
-- MBIST는 연산을 하나씩 내므로 느리다(연산당 약 13.2클럭, `ffc073d`). 실제 배열 MBIST는 core die에서 컨트롤러 없이 배열을 직접 몬다
+- MBIST는 연산을 하나씩 내므로 느리다(연산당 약 13.2클럭, `ecc`). 실제 배열 MBIST는 core die에서 컨트롤러 없이 배열을 직접 몬다
 - spare는 칩 전체에 row 2 · col 2뿐이고, col spare는 16-row 블록 하나에만 걸린다(MBIST 영역이 블록 경계에서 시작해야 col을 쓴다). BIRA는 실패 워드 로그(워드 단위, 16개)만 보므로 넘치면 수리 불가로 본다. 실제 배열은 subarray마다 spare가 있고 비트 단위 bitmap을 쓴다
 - ECC 핀은 DBI · 레인 리페어 미적용이다. 정정 불가 오류는 CSR로만 보고하며 호스트 응답(`rsp_err`)에는 반영되지 않는다(컨트롤러 DFI측에 오류 입력이 없음). SECDED 특성상 3 bit 이상 오류는 오정정될 수 있다. ECC enable은 컨트롤러 idle 시 변경하며, 활성화 이전에 쓴 데이터에는 검사 비트가 없다
 - 1500 포트는 WRCK를 clk로 오버샘플하므로 WRCK가 clk의 1/8 이하여야 하고, WBR · EXTEST가 없다
@@ -859,20 +859,20 @@ portfolio-deck/  포트폴리오 PDF, PPTX (29쪽, e61e90d 측정)
 향후 과제:
 
 - [x] mission 데이터패스: 행 · 열 CA 핀, 동기 TX 기어 + WDQS, RDQS 캡처 + Gray FIFO (T12, 이슈 C)
-- [x] Mini_DRAM_Controller v4를 DFI 형태로 연결해 in-order MC를 교체: FR-FCFS, refresh 발행과 tRFC, 핀 검사와 스코어보드 (T2–T4, `0193c04`)
-- [x] Random traffic과 스코어보드로 toggle 커버리지 향상 (T3, `0193c04`에서 56.6 → 83.4%. DFT · DFD를 더한 지금은 80.2%, `e61e90d`)
+- [x] Mini_DRAM_Controller v4를 DFI 형태로 연결해 in-order MC를 교체: FR-FCFS, refresh 발행과 tRFC, 핀 검사와 스코어보드 (T2–T4, `mc-v4`)
+- [x] Random traffic과 스코어보드로 toggle 커버리지 향상 (T3, `mc-v4`에서 56.6 → 83.4%. DFT · DFD를 더한 지금은 80.2%, `review-3`)
 - [x] DBI-AC 모드와 off / DC / AC 전이 비교, DBI 읽기 경로 검증(T9)
 - [x] shift 방식 레인 리페어와 레인 BIST: 검출 → 재매핑 → 재검사(T10)
 - [x] 읽기 레벨링: 레인별 지연선 코드 스윕과 eye 중앙(T11)
-- [x] 칩 STA: Nangate45 + OpenSTA로 `clk`, `clk_phy`, `rdqs` 세 클럭과 CDC 제약을 함께 검증하고, STA 지적 HSL 경로 4개 수정 (`8af801b`)
-- [x] March MBIST(MATS+ · March X · March C-)와 배열 고장 주입, 참조 시뮬레이터와 동일한 검출표, 실패 워드 로그 (T13, `f018966`)
-- [x] 실패 로그로 spare row · col 할당(BIRA, must-repair + spare 순서 탐색), repair 표로 soft repair, SECDED fuse와 리셋 후 로드로 hard repair (T14, `6c29d60`)
-- [x] IEEE 1500 방식 시험 포트: WIR · WBY · ID · CSR 접근 WDR, MBIST를 직렬 포트만으로 실행 (T17, `14fec6e`)
-- [x] DFD: trigger trace(pre/post, bank 필터), 명령 카운터, MISR, 주입 버그의 trace 기반 디버그 사례 (T16, `796d969`)
-- [x] SECDED ECC: ECC 핀, 오류 주입, CE · UE 카운터와 첫 오류 주소 · syndrome, 디코더 self-test (T15, `ffc073d`)
-- [x] 리뷰 수정: DFD의 clear 이벤트 오판정 수정, RDQS 도메인 리셋 동기화, 포트 close 상태 start 거절 (T12 · T13 · T16, `3d596a4`)
-- [x] 재검토 수정: 대기 start의 CSR 표시, Gray MSB의 CDC 제약, MBIST 첫 실패 기록 초기화, 거절된 읽기 레벨링의 결과 보존 (T13, `e61e90d`)
-- [x] 3차 검토 수정: 회귀 종료 시 채널 모델 검사, PHY off → on 시 soft reset 규칙, 트레이닝 FSM · fuse program · MBIST 로그 범위 명시 (`5a24f07`)
+- [x] 칩 STA: Nangate45 + OpenSTA로 `clk`, `clk_phy`, `rdqs` 세 클럭과 CDC 제약을 함께 검증하고, STA 지적 HSL 경로 4개 수정 (`chip-sta`)
+- [x] March MBIST(MATS+ · March X · March C-)와 배열 고장 주입, 참조 시뮬레이터와 동일한 검출표, 실패 워드 로그 (T13, `mbist`)
+- [x] 실패 로그로 spare row · col 할당(BIRA, must-repair + spare 순서 탐색), repair 표로 soft repair, SECDED fuse와 리셋 후 로드로 hard repair (T14, `repair`)
+- [x] IEEE 1500 방식 시험 포트: WIR · WBY · ID · CSR 접근 WDR, MBIST를 직렬 포트만으로 실행 (T17, `test-port`)
+- [x] DFD: trigger trace(pre/post, bank 필터), 명령 카운터, MISR, 주입 버그의 trace 기반 디버그 사례 (T16, `dfd`)
+- [x] SECDED ECC: ECC 핀, 오류 주입, CE · UE 카운터와 첫 오류 주소 · syndrome, 디코더 self-test (T15, `ecc`)
+- [x] 리뷰 수정: DFD의 clear 이벤트 오판정 수정, RDQS 도메인 리셋 동기화, 포트 close 상태 start 거절 (T12 · T13 · T16, `review-2`)
+- [x] 재검토 수정: 대기 start의 CSR 표시, Gray MSB의 CDC 제약, MBIST 첫 실패 기록 초기화, 거절된 읽기 레벨링의 결과 보존 (T13, `review-3`)
+- [x] 3차 검토 수정: 회귀 종료 시 채널 모델 검사, PHY off → on 시 soft reset 규칙, 트레이닝 FSM · fuse program · MBIST 로그 범위 명시 (`review-4`)
 - [ ] 컨트롤러 DFI 1 : 2 적용: 400 MHz에서 클럭당 명령 2개 (컨트롤러 저장소)
 - [ ] Host 경계 레지스터 슬라이스로 입력 → `req_ready` feedthrough 제거
 - [ ] 컨트롤러 읽기 반환 깊이(`RD_PIPE`)의 PHY 왕복 지연 정합 (컨트롤러 저장소)

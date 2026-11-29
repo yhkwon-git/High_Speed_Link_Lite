@@ -1551,7 +1551,7 @@ module tb_hsl_smoke;
       end
 
       // The pattern T12 timed on the in-order controller (162 cycles at
-      // 6a5a4ce): 16 writes, then 16 reads of them, to one row, sent back to
+      // datapath): 16 writes, then 16 reads of them, to one row, sent back to
       // back. Cycles from the first write request to the last read response.
       n0 = rsp_n;
       rd_pin = u_dram.n_rd;
